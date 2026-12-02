@@ -3,19 +3,291 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TrotApp</title>
+  <title>TrotApp · La historia clínica de tu caballo, siempre contigo</title>
+  <meta name="description" content="TrotApp centraliza la información de cada caballo y te avisa cuando el veterinario lo visita: qué encontró, qué le hizo y qué sigue.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
-    body { margin:0; min-height:100vh; display:grid; place-items:center;
-           font-family: system-ui, sans-serif; background:#0f172a; color:#f8fafc;
-           text-align:center; padding:16px; }
-    h1 { font-size: clamp(2rem, 8vw, 5rem); margin:0; }
-    p  { color:#94a3b8; font-size:1.2rem; }
+    :root {
+      --bg: #faf6ef;
+      --bg-alt: #f1e9dc;
+      --ink: #2a241e;
+      --muted: #6b6157;
+      --green: #2f5d3a;
+      --green-dark: #234a2c;
+      --saddle: #9a5b2e;
+      --card: #ffffff;
+      --line: #e3d8c6;
+      --pain: #b4442f;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font-family: Inter, system-ui, sans-serif; line-height: 1.6;
+    }
+    h1, h2, h3 { font-family: Fraunces, Georgia, serif; line-height: 1.15; margin: 0 0 .5em; }
+    h1 { font-size: clamp(2.2rem, 6vw, 3.8rem); }
+    h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); }
+    h3 { font-size: 1.25rem; }
+    p { margin: 0 0 1em; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
+    section { padding: 80px 0; }
+    .eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: .8rem; font-weight: 600; color: var(--saddle); margin-bottom: .8em; }
+    .lead { font-size: 1.15rem; color: var(--muted); max-width: 60ch; }
+    .btn {
+      display: inline-block; background: var(--green); color: #fff; text-decoration: none;
+      padding: 14px 26px; border-radius: 999px; font-weight: 600; border: 0; cursor: pointer; font-size: 1rem;
+    }
+    .btn:hover { background: var(--green-dark); }
+    .btn-ghost { background: transparent; color: var(--green); border: 2px solid var(--green); }
+    .btn-ghost:hover { background: var(--green); color: #fff; }
+
+    /* Nav */
+    nav { position: sticky; top: 0; z-index: 10; background: rgba(250,246,239,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+    nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .logo { font-family: Fraunces, serif; font-weight: 700; font-size: 1.4rem; color: var(--green); text-decoration: none; }
+    .nav-links { display: flex; gap: 24px; align-items: center; }
+    .nav-links a:not(.btn) { color: var(--ink); text-decoration: none; font-weight: 500; }
+    .nav-links .btn { padding: 10px 18px; }
+    @media (max-width: 760px) { .nav-links a:not(.btn) { display: none; } }
+
+    /* Hero */
+    .hero { padding: 72px 0 88px; }
+    .hero .wrap { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
+    .hero-ctas { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
+    @media (max-width: 860px) { .hero .wrap { grid-template-columns: 1fr; } }
+
+    /* Phone mockup */
+    .phone {
+      background: var(--card); border: 1px solid var(--line); border-radius: 32px; padding: 20px;
+      box-shadow: 0 30px 60px -30px rgba(42,36,30,.35); max-width: 360px; margin: 0 auto; width: 100%;
+    }
+    .notif { background: var(--green); color: #fff; border-radius: 14px; padding: 12px 14px; font-size: .9rem; margin-bottom: 16px; }
+    .notif strong { display: block; }
+    .horse-head { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
+    .avatar { width: 52px; height: 52px; border-radius: 50%; background: var(--bg-alt); display: grid; place-items: center; font-size: 1.6rem; flex: none; }
+    .horse-head small { color: var(--muted); display: block; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .chip { background: var(--bg-alt); border-radius: 999px; padding: 4px 10px; font-size: .78rem; font-weight: 500; }
+    .visit { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; font-size: .88rem; }
+    .visit-row { display: flex; gap: 8px; margin-top: 6px; }
+    .visit-row b { min-width: 86px; color: var(--muted); font-weight: 500; }
+
+    /* Story */
+    .story { background: var(--bg-alt); }
+    .story .wrap { max-width: 760px; }
+    .story p { font-size: 1.15rem; }
+    .story .quote { font-family: Fraunces, serif; font-size: 1.5rem; color: var(--saddle); border-left: 4px solid var(--saddle); padding-left: 18px; margin: 28px 0; }
+
+    /* Pains */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 40px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 40px; }
+    @media (max-width: 860px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; }
+    .pain-card .tag { color: var(--pain); font-weight: 600; font-size: .85rem; }
+    .pain-card ul { padding-left: 1.2em; color: var(--muted); margin: 0; }
+    .fix { margin-top: 18px; padding-top: 18px; border-top: 1px dashed var(--line); }
+    .fix .tag { color: var(--green); }
+
+    /* Steps */
+    .step-num { width: 40px; height: 40px; border-radius: 50%; background: var(--green); color: #fff; display: grid; place-items: center; font-weight: 700; margin-bottom: 14px; }
+
+    /* Audience */
+    .audience .icon { font-size: 2rem; margin-bottom: 8px; }
+
+    /* CTA */
+    .cta { background: var(--green); color: #fff; text-align: center; }
+    .cta .lead { color: #d9e6dc; margin: 0 auto 28px; }
+    .cta form { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; max-width: 520px; margin: 0 auto; }
+    .cta input { flex: 1 1 240px; padding: 14px 18px; border-radius: 999px; border: 0; font-size: 1rem; font-family: inherit; }
+    .cta .btn { background: var(--saddle); }
+    .cta .btn:hover { background: #7f4a24; }
+    .thanks { margin-top: 16px; font-weight: 600; min-height: 1.6em; }
+
+    footer { padding: 32px 0; color: var(--muted); font-size: .9rem; text-align: center; }
   </style>
 </head>
 <body>
-  <div>
-    <h1>🐴 Hello World</h1>
-    <p>TrotApp · Manejo y control de caballos</p>
+
+<nav>
+  <div class="wrap">
+    <a href="#" class="logo">🐴 TrotApp</a>
+    <div class="nav-links">
+      <a href="#historia">Historia</a>
+      <a href="#problema">El problema</a>
+      <a href="#como-funciona">Cómo funciona</a>
+      <a href="#unete" class="btn">Acceso anticipado</a>
+    </div>
   </div>
+</nav>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">Para dueños, cuadras y veterinarios</div>
+      <h1>¿Sabes qué le hizo el veterinario a tu caballo la última vez?</h1>
+      <p class="lead">TrotApp guarda toda la información de cada caballo en un solo lugar y te avisa al momento cuando el veterinario lo visita: qué encontró, qué le aplicó y qué sigue.</p>
+      <div class="hero-ctas">
+        <a href="#unete" class="btn">Quiero probar TrotApp</a>
+        <a href="#historia" class="btn btn-ghost">Leer la historia</a>
+      </div>
+    </div>
+
+    <div class="phone" aria-label="Vista previa de la app">
+      <div class="notif">
+        <strong>🩺 Nueva visita veterinaria</strong>
+        Dra. Ramírez revisó a Canela hoy a las 9:40
+      </div>
+      <div class="horse-head">
+        <div class="avatar">🐎</div>
+        <div>
+          <strong>Canela</strong>
+          <small>Yegua · Criollo · 7 años</small>
+        </div>
+      </div>
+      <div class="chips">
+        <span class="chip">💉 Vacunas al día</span>
+        <span class="chip">🪱 Desparasitada 12 nov</span>
+        <span class="chip">🔨 Herraje en 9 días</span>
+      </div>
+      <div class="visit">
+        <strong>Visita del 2 de diciembre</strong>
+        <div class="visit-row"><b>Hallazgo</b><span>Leve inflamación en mano izquierda</span></div>
+        <div class="visit-row"><b>Tratamiento</b><span>Antiinflamatorio 5 días + hielo</span></div>
+        <div class="visit-row"><b>Próximo</b><span>Control el 9 de diciembre</span></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- STORY -->
+<section class="story" id="historia">
+  <div class="wrap">
+    <div class="eyebrow">Por qué nació TrotApp</div>
+    <h2>La historia de Canela</h2>
+    <p>Canela vive en una pesebrera a una hora de la ciudad. Su dueña la visita los fines de semana, y entre semana confía en la cuadra y en el veterinario.</p>
+    <p>Un sábado llegó y Canela cojeaba. Preguntó qué había pasado. El cuidador recordaba que "el doctor vino el martes". El veterinario había dejado una nota en un cuaderno. La receta estaba en una foto de WhatsApp… en el teléfono de otra persona.</p>
+    <div class="quote">"Pago por su cuidado, pero no sé lo que le pasa a mi propio caballo."</div>
+    <p>No había un lugar donde estuviera <strong>todo</strong>: sus vacunas, sus tratamientos, quién la vio y qué le hizo. Por eso creamos TrotApp: para que ningún dueño vuelva a enterarse tarde de la salud de su caballo.</p>
+  </div>
+</section>
+
+<!-- PAIN POINTS -->
+<section id="problema">
+  <div class="wrap">
+    <div class="eyebrow">El problema</div>
+    <h2>Dos dolores que todo dueño conoce</h2>
+    <div class="grid-2">
+      <div class="card pain-card">
+        <div class="tag">😩 Dolor 1</div>
+        <h3>La información de tu caballo está regada por todas partes</h3>
+        <ul>
+          <li>Vacunas en un carné de papel que nadie encuentra</li>
+          <li>Recetas en fotos de WhatsApp</li>
+          <li>Herrajes y desparasitaciones "de memoria"</li>
+          <li>Si cambias de cuadra, el historial se pierde</li>
+        </ul>
+        <div class="fix">
+          <div class="tag">✅ Con TrotApp</div>
+          <p>Cada caballo tiene su <strong>ficha única</strong>: datos, fotos, vacunas, herrajes, alimentación y todo su historial clínico. Siempre disponible en tu teléfono.</p>
+        </div>
+      </div>
+      <div class="card pain-card">
+        <div class="tag">😟 Dolor 2</div>
+        <h3>No sabes si el veterinario vino, ni qué encontró</h3>
+        <ul>
+          <li>Te enteras días después, si te enteras</li>
+          <li>No sabes qué diagnóstico dio ni qué le aplicó</li>
+          <li>Pagas facturas de visitas que no viste</li>
+          <li>Los controles de seguimiento se olvidan</li>
+        </ul>
+        <div class="fix">
+          <div class="tag">✅ Con TrotApp</div>
+          <p>El veterinario registra la visita desde su celular y tú recibes un <strong>aviso al instante</strong>: hallazgos, tratamiento, fotos y la fecha del próximo control.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="como-funciona" style="background: var(--bg-alt);">
+  <div class="wrap">
+    <div class="eyebrow">Cómo funciona</div>
+    <h2>Simple para todos los que cuidan a tu caballo</h2>
+    <div class="grid-3">
+      <div class="card">
+        <div class="step-num">1</div>
+        <h3>Crea la ficha</h3>
+        <p>Registra a tu caballo con su foto, raza, edad y datos de salud. Invita a tu cuadra y a tu veterinario.</p>
+      </div>
+      <div class="card">
+        <div class="step-num">2</div>
+        <h3>El veterinario registra</h3>
+        <p>En cada visita anota qué encontró y qué hizo. Le toma menos de un minuto.</p>
+      </div>
+      <div class="card">
+        <div class="step-num">3</div>
+        <h3>Tú te enteras al momento</h3>
+        <p>Recibes la notificación y todo queda guardado en el historial, para siempre.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- AUDIENCE -->
+<section class="audience">
+  <div class="wrap">
+    <div class="eyebrow">Para quién es</div>
+    <h2>Un mismo historial, tres tranquilidades</h2>
+    <div class="grid-3">
+      <div class="card">
+        <div class="icon">🧑‍🌾</div>
+        <h3>Dueños</h3>
+        <p>Sabes cómo está tu caballo aunque no estés en la cuadra.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🏠</div>
+        <h3>Cuadras y pesebreras</h3>
+        <p>Organiza todos los caballos y muestra a los dueños un servicio transparente.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🩺</div>
+        <h3>Veterinarios</h3>
+        <p>Consulta el historial antes de llegar y deja tus registros sin papeleo.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta" id="unete">
+  <div class="wrap">
+    <h2>Que la salud de tu caballo nunca sea una sorpresa</h2>
+    <p class="lead">Estamos construyendo TrotApp. Déjanos tu correo y serás de los primeros en probarla.</p>
+    <form id="waitlist">
+      <input type="email" required placeholder="tu@correo.com" aria-label="Correo electrónico">
+      <button class="btn" type="submit">Unirme a la lista</button>
+    </form>
+    <div class="thanks" id="thanks" role="status"></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">© 2026 TrotApp · Hecho con cariño para los caballos 🐴</div>
+</footer>
+
+<script>
+  // Por ahora solo muestra un mensaje; más adelante guardaremos los correos en una base de datos.
+  document.getElementById('waitlist').addEventListener('submit', function (e) {
+    e.preventDefault();
+    document.getElementById('thanks').textContent = '¡Gracias! Te avisaremos cuando TrotApp esté lista. 🐎';
+    this.reset();
+  });
+</script>
 </body>
 </html>
