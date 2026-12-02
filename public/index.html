@@ -3,124 +3,212 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TrotApp · La historia clínica de tu caballo, siempre contigo</title>
-  <meta name="description" content="TrotApp centraliza la información de cada caballo y te avisa cuando el veterinario lo visita: qué encontró, qué le hizo y qué sigue.">
+  <title>TrotApp · Toda la información de tu caballo, a la mano</title>
+  <meta name="description" content="TrotApp: ficha completa de cada caballo, equipo de trabajo, calendario de herrajes y vacunas, visitas del veterinario y control reproductivo de tus yeguas.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #faf6ef;
-      --bg-alt: #f1e9dc;
-      --ink: #2a241e;
-      --muted: #6b6157;
-      --green: #2f5d3a;
-      --green-dark: #234a2c;
-      --saddle: #9a5b2e;
-      --card: #ffffff;
-      --line: #e3d8c6;
-      --pain: #b4442f;
+      --bg: #ffffff;
+      --soft: #f6f9f7;
+      --mint: #e6f6ee;
+      --ink: #0d1726;
+      --muted: #4b5b6e;
+      --line: #e3e9e6;
+      --green: #0e9f6e;
+      --green-dark: #0a7a54;
+      --navy: #07111f;
+      --navy-2: #0e1d33;
+      --amber: #f59e0b;
+      --rose: #e2557a;
+      --sky: #2f8fe6;
+      --violet: #7c5ce6;
       --radius: 18px;
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
-    body {
-      margin: 0; background: var(--bg); color: var(--ink);
-      font-family: Inter, system-ui, sans-serif; line-height: 1.6;
-    }
-    h1, h2, h3 { font-family: Fraunces, Georgia, serif; line-height: 1.15; margin: 0 0 .5em; }
-    h1 { font-size: clamp(2.2rem, 6vw, 3.8rem); }
-    h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); }
-    h3 { font-size: 1.25rem; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: Inter, system-ui, sans-serif; line-height: 1.6; }
+    h1, h2, h3, h4 { font-family: Outfit, system-ui, sans-serif; line-height: 1.08; margin: 0 0 .5em; letter-spacing: -.01em; }
+    h1 { font-size: clamp(2.6rem, 6.4vw, 4.8rem); font-weight: 900; }
+    h2 { font-size: clamp(1.9rem, 4.2vw, 3rem); font-weight: 900; }
+    h3 { font-size: 1.3rem; font-weight: 700; }
     p { margin: 0 0 1em; }
-    .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
-    section { padding: 80px 0; }
-    .eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: .8rem; font-weight: 600; color: var(--saddle); margin-bottom: .8em; }
-    .lead { font-size: 1.15rem; color: var(--muted); max-width: 60ch; }
-    .btn {
-      display: inline-block; background: var(--green); color: #fff; text-decoration: none;
-      padding: 14px 26px; border-radius: 999px; font-weight: 600; border: 0; cursor: pointer; font-size: 1rem;
-    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+    section { padding: 96px 0; }
+    .eyebrow { text-transform: uppercase; letter-spacing: .22em; font-size: .82rem; font-weight: 600; color: var(--green); margin-bottom: 14px; }
+    .lead { font-size: 1.2rem; color: var(--muted); max-width: 62ch; }
+    .btn { display: inline-block; background: var(--green); color: #fff; text-decoration: none; padding: 15px 28px; border-radius: 12px; font-weight: 600; border: 0; cursor: pointer; font-size: 1.05rem; font-family: inherit; }
     .btn:hover { background: var(--green-dark); }
-    .btn-ghost { background: transparent; color: var(--green); border: 2px solid var(--green); }
-    .btn-ghost:hover { background: var(--green); color: #fff; }
+    .btn-line { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+    .btn-line:hover { background: var(--soft); }
+    .pill { display: inline-block; border: 1px solid #bfe7d4; background: var(--mint); color: var(--green-dark); border-radius: 999px; padding: 6px 16px; font-weight: 600; font-size: .9rem; }
+    .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+    .chip { border: 1px solid #bfe7d4; background: #f3fbf7; color: var(--green-dark); border-radius: 999px; padding: 6px 14px; font-size: .92rem; font-weight: 500; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; box-shadow: 0 1px 2px rgba(13,23,38,.04); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+    @media (max-width: 900px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } section { padding: 72px 0; } }
 
-    /* Nav */
-    nav { position: sticky; top: 0; z-index: 10; background: rgba(250,246,239,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
-    nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
-    .logo { font-family: Fraunces, serif; font-weight: 700; font-size: 1.4rem; color: var(--green); text-decoration: none; }
-    .nav-links { display: flex; gap: 24px; align-items: center; }
-    .nav-links a:not(.btn) { color: var(--ink); text-decoration: none; font-weight: 500; }
-    .nav-links .btn { padding: 10px 18px; }
-    @media (max-width: 760px) { .nav-links a:not(.btn) { display: none; } }
+    /* NAV */
+    nav { position: sticky; top: 0; z-index: 20; background: rgba(255,255,255,.94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+    nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 72px; gap: 16px; }
+    .logo { display: flex; align-items: center; gap: 10px; font-family: Outfit, sans-serif; font-weight: 800; font-size: 1.45rem; color: var(--ink); text-decoration: none; }
+    .logo-mark { width: 38px; height: 38px; border-radius: 10px; background: var(--green); display: grid; place-items: center; font-size: 1.3rem; }
+    .nav-links { display: flex; gap: 6px; }
+    .nav-links a { color: var(--ink); text-decoration: none; font-weight: 500; padding: 8px 14px; border-radius: 10px; }
+    .nav-links a:hover { background: var(--mint); color: var(--green-dark); }
+    nav .btn { padding: 11px 20px; font-size: .98rem; }
+    @media (max-width: 960px) { .nav-links { display: none; } }
 
-    /* Hero */
-    .hero { padding: 72px 0 88px; }
-    .hero .wrap { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
-    .hero-ctas { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
-    @media (max-width: 860px) { .hero .wrap { grid-template-columns: 1fr; } }
+    /* HERO */
+    .hero { padding: 56px 0 96px; background: linear-gradient(180deg, #f2fbf6 0%, #fff 70%); }
+    .hero .wrap { display: grid; grid-template-columns: 1.05fr .95fr; gap: 48px; align-items: center; }
+    .hero h1 { margin-top: 20px; }
+    .hero h1 span { color: var(--green); }
+    .hero-ctas { display: flex; gap: 12px; flex-wrap: wrap; margin: 28px 0 22px; }
+    @media (max-width: 960px) { .hero .wrap { grid-template-columns: 1fr; } }
 
-    /* Phone mockup */
-    .phone {
-      background: var(--card); border: 1px solid var(--line); border-radius: 32px; padding: 20px;
-      box-shadow: 0 30px 60px -30px rgba(42,36,30,.35); max-width: 360px; margin: 0 auto; width: 100%;
-    }
-    .notif { background: var(--green); color: #fff; border-radius: 14px; padding: 12px 14px; font-size: .9rem; margin-bottom: 16px; }
-    .notif strong { display: block; }
-    .horse-head { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
-    .avatar { width: 52px; height: 52px; border-radius: 50%; background: var(--bg-alt); display: grid; place-items: center; font-size: 1.6rem; flex: none; }
-    .horse-head small { color: var(--muted); display: block; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
-    .chip { background: var(--bg-alt); border-radius: 999px; padding: 4px 10px; font-size: .78rem; font-weight: 500; }
-    .visit { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; font-size: .88rem; }
-    .visit-row { display: flex; gap: 8px; margin-top: 6px; }
-    .visit-row b { min-width: 86px; color: var(--muted); font-weight: 500; }
+    .stage { position: relative; padding: 70px 8px; }
+    .app { background: #fff; border: 1px solid var(--line); border-radius: 26px; box-shadow: 0 40px 80px -40px rgba(7,17,31,.45); overflow: hidden; max-width: 440px; margin: 0 auto; }
+    .app-top { background: var(--navy); color: #fff; padding: 18px 20px; display: flex; gap: 14px; align-items: center; }
+    .app-top .avatar { width: 56px; height: 56px; border-radius: 16px; background: linear-gradient(135deg, #c98a4b, #7a4a22); display: grid; place-items: center; font-size: 1.8rem; flex: none; }
+    .app-top small { color: #9fb1c7; display: block; font-size: .82rem; }
+    .app-top strong { font-family: Outfit, sans-serif; font-size: 1.25rem; }
+    .app-body { padding: 18px 20px 22px; }
+    .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .kv div { background: var(--soft); border-radius: 12px; padding: 9px 12px; }
+    .kv b { display: block; font-size: .72rem; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: .06em; }
+    .kv span { font-weight: 600; font-size: .92rem; }
+    .mini-title { font-family: Outfit, sans-serif; font-weight: 700; font-size: .95rem; margin-bottom: 8px; }
+    .rowline { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); font-size: .9rem; }
+    .tag { font-size: .75rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+    .t-green { background: var(--mint); color: var(--green-dark); }
+    .t-amber { background: #fff4dc; color: #a46300; }
+    .t-rose { background: #fde8ee; color: #b8325a; }
 
-    /* Story */
-    .story { background: var(--bg-alt); }
-    .story .wrap { max-width: 760px; }
-    .story p { font-size: 1.15rem; }
-    .story .quote { font-family: Fraunces, serif; font-size: 1.5rem; color: var(--saddle); border-left: 4px solid var(--saddle); padding-left: 18px; margin: 28px 0; }
+    .float { position: absolute; background: rgba(255,255,255,.96); border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; display: flex; gap: 10px; align-items: center; box-shadow: 0 18px 40px -18px rgba(7,17,31,.35); font-size: .88rem; z-index: 2; }
+    .float .ic { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-family: Outfit, sans-serif; font-size: .85rem; flex: none; }
+    .float strong { display: block; font-family: Outfit, sans-serif; }
+    .float small { color: var(--muted); }
+    .f1 { top: 0; left: 0; } .f4 { bottom: 0; right: 0; }
+    @media (max-width: 560px) { .float { position: static; margin: 10px auto 0; max-width: 440px; } .stage { padding: 0; } }
 
-    /* Pains */
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 40px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 40px; }
-    @media (max-width: 860px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; }
-    .pain-card .tag { color: var(--pain); font-weight: 600; font-size: .85rem; }
-    .pain-card ul { padding-left: 1.2em; color: var(--muted); margin: 0; }
-    .fix { margin-top: 18px; padding-top: 18px; border-top: 1px dashed var(--line); }
-    .fix .tag { color: var(--green); }
+    /* STORY */
+    .story .wrap { display: grid; grid-template-columns: .9fr 1.1fr; gap: 56px; align-items: start; }
+    .story-text p { font-size: 1.12rem; color: #2a3a4d; }
+    .quote { font-family: Outfit, sans-serif; font-size: 1.6rem; font-weight: 700; line-height: 1.25; color: var(--ink); border-left: 5px solid var(--green); padding-left: 20px; margin: 30px 0; }
+    .timeline { display: grid; gap: 14px; }
+    .tl-item { display: flex; gap: 14px; align-items: flex-start; }
+    .tl-dot { width: 42px; height: 42px; border-radius: 50%; background: #fde8ee; color: #b8325a; display: grid; place-items: center; flex: none; font-size: 1.1rem; }
+    .tl-item p { margin: 0; color: var(--muted); }
+    .tl-item strong { color: var(--ink); }
+    @media (max-width: 960px) { .story .wrap { grid-template-columns: 1fr; } }
 
-    /* Steps */
-    .step-num { width: 40px; height: 40px; border-radius: 50%; background: var(--green); color: #fff; display: grid; place-items: center; font-weight: 700; margin-bottom: 14px; }
+    /* PAINS */
+    .pains { background: var(--soft); }
+    .pain-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 44px; }
+    @media (max-width: 1000px) { .pain-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 640px) { .pain-grid { grid-template-columns: 1fr; } }
+    .pain .num { font-family: Outfit, sans-serif; font-weight: 800; color: var(--rose); font-size: .9rem; letter-spacing: .1em; }
+    .pain h3 { margin-top: 6px; }
+    .pain .before { color: var(--muted); font-size: .96rem; }
+    .pain .after { border-top: 1px dashed var(--line); padding-top: 14px; margin-top: 14px; font-size: .96rem; }
+    .pain .after b { color: var(--green-dark); }
 
-    /* Audience */
-    .audience .icon { font-size: 2rem; margin-bottom: 8px; }
+    /* FEATURES */
+    .feature { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; padding: 56px 0; border-top: 1px solid var(--line); }
+    .feature:first-of-type { border-top: 0; }
+    .feature.rev > :first-child { order: 2; }
+    @media (max-width: 960px) { .feature { grid-template-columns: 1fr; gap: 32px; } .feature.rev > :first-child { order: 0; } }
+    .feature ul { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 10px; }
+    .feature li { display: flex; gap: 10px; align-items: flex-start; }
+    .check { width: 24px; height: 24px; border-radius: 50%; background: var(--mint); color: var(--green-dark); display: grid; place-items: center; font-size: .8rem; font-weight: 800; flex: none; margin-top: 1px; }
+    .panel { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 24px; box-shadow: 0 30px 60px -40px rgba(7,17,31,.35); }
+
+    /* ID card */
+    .id-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .id-grid div { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+    .id-grid b { display: block; font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 500; }
+    .tree { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: center; font-size: .85rem; }
+    .tree .node { background: var(--soft); border-radius: 12px; padding: 8px; }
+    .tree .node small { display: block; color: var(--muted); }
+    .tree .me { grid-column: 1 / -1; background: var(--mint); font-weight: 600; }
+
+    /* Team */
+    .team { display: grid; gap: 10px; }
+    .member { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; }
+    .member .av { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 1.2rem; flex: none; }
+    .member div { flex: 1; }
+    .member small { color: var(--muted); display: block; font-size: .82rem; }
+
+    /* Calendar */
+    .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; font-size: .82rem; }
+    .cal .dow { color: var(--muted); font-weight: 600; font-size: .72rem; padding: 4px 0; }
+    .cal .d { aspect-ratio: 1; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; position: relative; }
+    .cal .d.today { outline: 2px solid var(--ink); }
+    .dots { display: flex; gap: 3px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; font-size: .84rem; color: var(--muted); }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+    /* Repro */
+    .repro-status { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .bar { height: 12px; background: var(--soft); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
+    .bar i { display: block; height: 100%; width: 63%; background: linear-gradient(90deg, var(--green), #34d399); border-radius: 999px; }
+    .steps-line { display: flex; justify-content: space-between; margin-top: 22px; position: relative; }
+    .steps-line::before { content: ""; position: absolute; top: 22px; left: 8%; right: 8%; height: 3px; background: repeating-linear-gradient(90deg, #cfd8d3 0 6px, transparent 6px 12px); }
+    .st { text-align: center; position: relative; flex: 1; font-size: .78rem; }
+    .st .c { width: 46px; height: 46px; border-radius: 50%; margin: 0 auto 6px; display: grid; place-items: center; font-size: 1.15rem; color: #fff; border: 4px solid #fff; box-shadow: 0 0 0 1px var(--line); }
+    .st b { display: block; font-size: .82rem; }
+    .st small { color: var(--muted); }
+    @media (max-width: 480px) { .st b { font-size: .64rem; } .st small { font-size: .64rem; } .st .c { width: 38px; height: 38px; font-size: .95rem; } .steps-line::before { top: 18px; } }
+
+    /* DARK */
+    .dark-box { background: var(--navy); color: #fff; border-radius: 28px; padding: 64px 52px; }
+    .dark-box .lead { color: #b6c4d6; }
+    .dark-box .eyebrow { color: #34d399; }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 40px; }
+    .steps .card { color: var(--ink); }
+    .stepn { width: 56px; height: 56px; border-radius: 14px; background: var(--mint); color: var(--green-dark); display: grid; place-items: center; font-family: Outfit, sans-serif; font-weight: 900; font-size: 1.4rem; margin-bottom: 18px; }
+    @media (max-width: 900px) { .steps { grid-template-columns: 1fr; } .dark-box { padding: 44px 22px; border-radius: 22px; } }
+
+    /* ROLES */
+    .role .ic { font-size: 2rem; margin-bottom: 10px; }
+    .role p { color: var(--muted); margin: 0; }
+
+    /* FAQ */
+    .faq { max-width: 920px; margin: 40px auto 0; }
+    .faq-row { display: grid; grid-template-columns: .85fr 1.15fr; gap: 32px; padding: 26px 0; border-bottom: 1px solid var(--line); }
+    .faq-row h4 { font-family: Inter, sans-serif; font-size: 1.05rem; font-weight: 600; margin: 0; line-height: 1.45; }
+    .faq-row p { color: var(--muted); margin: 0; }
+    @media (max-width: 700px) { .faq-row { grid-template-columns: 1fr; gap: 8px; } }
 
     /* CTA */
-    .cta { background: var(--green); color: #fff; text-align: center; }
-    .cta .lead { color: #d9e6dc; margin: 0 auto 28px; }
-    .cta form { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; max-width: 520px; margin: 0 auto; }
-    .cta input { flex: 1 1 240px; padding: 14px 18px; border-radius: 999px; border: 0; font-size: 1rem; font-family: inherit; }
-    .cta .btn { background: var(--saddle); }
-    .cta .btn:hover { background: #7f4a24; }
-    .thanks { margin-top: 16px; font-weight: 600; min-height: 1.6em; }
-
-    footer { padding: 32px 0; color: var(--muted); font-size: .9rem; text-align: center; }
+    .cta { background: var(--navy); color: #fff; text-align: center; }
+    .cta .lead { color: #b6c4d6; margin: 0 auto 30px; }
+    .cta form { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; max-width: 560px; margin: 0 auto; }
+    .cta input { flex: 1 1 260px; padding: 15px 18px; border-radius: 12px; border: 0; font-size: 1rem; font-family: inherit; }
+    .thanks { margin-top: 18px; font-weight: 600; min-height: 1.6em; color: #34d399; }
+    footer { padding: 32px 0; color: var(--muted); font-size: .92rem; border-top: 1px solid var(--line); }
+    footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    .center { text-align: center; }
+    .center .lead { margin-left: auto; margin-right: auto; }
   </style>
 </head>
 <body>
 
 <nav>
   <div class="wrap">
-    <a href="#" class="logo">🐴 TrotApp</a>
+    <a href="#" class="logo"><span class="logo-mark">🐴</span>TrotApp</a>
     <div class="nav-links">
       <a href="#historia">Historia</a>
-      <a href="#problema">El problema</a>
-      <a href="#como-funciona">Cómo funciona</a>
-      <a href="#unete" class="btn">Acceso anticipado</a>
+      <a href="#problemas">Problemas</a>
+      <a href="#funciones">Funciones</a>
+      <a href="#preguntas">Preguntas</a>
     </div>
+    <a href="#unete" class="btn">Acceso anticipado</a>
   </div>
 </nav>
 
@@ -128,37 +216,47 @@
 <header class="hero">
   <div class="wrap">
     <div>
-      <div class="eyebrow">Para dueños, cuadras y veterinarios</div>
-      <h1>¿Sabes qué le hizo el veterinario a tu caballo la última vez?</h1>
-      <p class="lead">TrotApp guarda toda la información de cada caballo en un solo lugar y te avisa al momento cuando el veterinario lo visita: qué encontró, qué le aplicó y qué sigue.</p>
+      <span class="pill">Gestión inteligente para caballos</span>
+      <h1>Toda la vida de tu caballo, <span>a la mano.</span></h1>
+      <p class="lead">Su identidad, su salud, su equipo de trabajo, su calendario y su reproducción en una sola ficha. Lo que haga el veterinario, el herrero o el entrenador, tú lo sabes al momento.</p>
       <div class="hero-ctas">
-        <a href="#unete" class="btn">Quiero probar TrotApp</a>
-        <a href="#historia" class="btn btn-ghost">Leer la historia</a>
+        <a href="#unete" class="btn">Quiero acceso anticipado</a>
+        <a href="#historia" class="btn btn-line">Conoce la historia</a>
+      </div>
+      <div class="chips">
+        <span class="chip">Ficha de identidad</span>
+        <span class="chip">Equipo por caballo</span>
+        <span class="chip">Calendario sanitario</span>
+        <span class="chip">Visitas veterinarias</span>
+        <span class="chip">Reproducción</span>
       </div>
     </div>
 
-    <div class="phone" aria-label="Vista previa de la app">
-      <div class="notif">
-        <strong>🩺 Nueva visita veterinaria</strong>
-        Dra. Ramírez revisó a Canela hoy a las 9:40
-      </div>
-      <div class="horse-head">
-        <div class="avatar">🐎</div>
-        <div>
-          <strong>Canela</strong>
-          <small>Yegua · Criollo · 7 años</small>
+    <div class="stage">
+      <div class="float f1"><span class="ic" style="background:#e6f6ee;color:#0a7a54">VET</span><div><strong>Visita veterinaria</strong><small>Dra. Ramírez · hace 5 min</small></div></div>
+      <div class="float f4"><span class="ic" style="background:#ece7fd;color:#5b3fd0">EQ</span><div><strong>Equipo de 5</strong><small>todos enterados</small></div></div>
+
+      <div class="app">
+        <div class="app-top">
+          <div class="avatar">🐎</div>
+          <div>
+            <small>Ficha · Reg. 48213-CR</small>
+            <strong>Canela del Valle</strong>
+            <small>Yegua · Cuarto de Milla · Alazana · 7 años</small>
+          </div>
         </div>
-      </div>
-      <div class="chips">
-        <span class="chip">💉 Vacunas al día</span>
-        <span class="chip">🪱 Desparasitada 12 nov</span>
-        <span class="chip">🔨 Herraje en 9 días</span>
-      </div>
-      <div class="visit">
-        <strong>Visita del 2 de diciembre</strong>
-        <div class="visit-row"><b>Hallazgo</b><span>Leve inflamación en mano izquierda</span></div>
-        <div class="visit-row"><b>Tratamiento</b><span>Antiinflamatorio 5 días + hielo</span></div>
-        <div class="visit-row"><b>Próximo</b><span>Control el 9 de diciembre</span></div>
+        <div class="app-body">
+          <div class="kv">
+            <div><b>Microchip</b><span>985 112 004 563 219</span></div>
+            <div><b>Estado</b><span>Cargada · 214 d</span></div>
+            <div><b>Padre</b><span>Tornado Bay</span></div>
+            <div><b>Madre</b><span>Luna Real</span></div>
+          </div>
+          <div class="mini-title">Próximos pendientes</div>
+          <div class="rowline">🔨 Herraje <span class="tag t-amber">11 dic</span></div>
+          <div class="rowline">💉 Vacuna influenza <span class="tag t-green">20 dic</span></div>
+          <div class="rowline">🩺 Chequeo de gestación <span class="tag t-rose">28 dic</span></div>
+        </div>
       </div>
     </div>
   </div>
@@ -167,99 +265,246 @@
 <!-- STORY -->
 <section class="story" id="historia">
   <div class="wrap">
-    <div class="eyebrow">Por qué nació TrotApp</div>
-    <h2>La historia de Canela</h2>
-    <p>Canela vive en una pesebrera a una hora de la ciudad. Su dueña la visita los fines de semana, y entre semana confía en la cuadra y en el veterinario.</p>
-    <p>Un sábado llegó y Canela cojeaba. Preguntó qué había pasado. El cuidador recordaba que "el doctor vino el martes". El veterinario había dejado una nota en un cuaderno. La receta estaba en una foto de WhatsApp… en el teléfono de otra persona.</p>
-    <div class="quote">"Pago por su cuidado, pero no sé lo que le pasa a mi propio caballo."</div>
-    <p>No había un lugar donde estuviera <strong>todo</strong>: sus vacunas, sus tratamientos, quién la vio y qué le hizo. Por eso creamos TrotApp: para que ningún dueño vuelva a enterarse tarde de la salud de su caballo.</p>
+    <div>
+      <div class="eyebrow">Por qué nace TrotApp</div>
+      <h2>Había dos “Canela” en la cuadra.</h2>
+      <p class="lead">Y nadie sabía cuál era cuál.</p>
+      <div class="quote">“Pago por el cuidado de mi caballo, pero me entero de todo tarde… o nunca.”</div>
+    </div>
+    <div class="story-text">
+      <p>Canela es una yegua alazana. Su dueña vive en la ciudad y la visita los fines de semana. Entre semana la cuidan el caballerango, el herrero, el entrenador y el veterinario. Cada uno anota lo suyo en un lugar distinto… cuando lo anota.</p>
+      <div class="timeline">
+        <div class="tl-item"><div class="tl-dot">❓</div><p><strong>Lunes.</strong> El veterinario desparasita a “Canela”… pero a la otra yegua con el mismo nombre. La de la dueña se queda sin dosis.</p></div>
+        <div class="tl-item"><div class="tl-dot">📵</div><p><strong>Miércoles.</strong> Le encuentra una inflamación. Lo dice en voz alta. Nadie se lo comunica a la dueña.</p></div>
+        <div class="tl-item"><div class="tl-dot">📅</div><p><strong>Viernes.</strong> El herraje ya estaba vencido desde hacía tres semanas. Nadie llevaba la cuenta.</p></div>
+        <div class="tl-item"><div class="tl-dot">🤰</div><p><strong>Sábado.</strong> La dueña pregunta si la yegua quedó cargada y de qué semental. Nadie lo recuerda con seguridad.</p></div>
+      </div>
+      <p style="margin-top:22px">No faltaba cariño, faltaba <strong>información compartida</strong>. TrotApp nació para que cada caballo tenga una ficha única, un equipo conectado y un calendario que nadie olvide.</p>
+    </div>
   </div>
 </section>
 
-<!-- PAIN POINTS -->
-<section id="problema">
+<!-- PAINS -->
+<section class="pains" id="problemas">
   <div class="wrap">
-    <div class="eyebrow">El problema</div>
-    <h2>Dos dolores que todo dueño conoce</h2>
-    <div class="grid-2">
-      <div class="card pain-card">
-        <div class="tag">😩 Dolor 1</div>
-        <h3>La información de tu caballo está regada por todas partes</h3>
+    <div class="eyebrow">Los problemas de siempre</div>
+    <h2>Lo que vive todo dueño de caballos</h2>
+    <p class="lead">Si te identificas con alguno, TrotApp es para ti.</p>
+    <div class="pain-grid">
+      <div class="card pain">
+        <div class="num">DOLOR 01</div>
+        <h3>Se confunden por el puro nombre</h3>
+        <p class="before">Dos “Canela”, tres “Lucero”. Sin registro, chip ni señas claras, el tratamiento puede ir al caballo equivocado.</p>
+        <div class="after"><b>Con TrotApp:</b> ficha con raza, registro, número de chip, color, edad, sexo y árbol genealógico.</div>
+      </div>
+      <div class="card pain">
+        <div class="num">DOLOR 02</div>
+        <h3>No sabes qué hizo el veterinario</h3>
+        <p class="before">Si vino, qué encontró, qué le aplicó y cuándo regresa: te enteras tarde o nunca.</p>
+        <div class="after"><b>Con TrotApp:</b> cada visita queda registrada con hallazgos y tratamiento, y te llega un aviso al instante.</div>
+      </div>
+      <div class="card pain">
+        <div class="num">DOLOR 03</div>
+        <h3>Cada quien trabaja por su lado</h3>
+        <p class="before">El herrero, el vet, el caballerango y el entrenador no comparten lo que hacen, ni contigo ni entre ellos.</p>
+        <div class="after"><b>Con TrotApp:</b> un equipo de trabajo por caballo, donde cada quien registra lo suyo y todos lo ven.</div>
+      </div>
+      <div class="card pain">
+        <div class="num">DOLOR 04</div>
+        <h3>Se pasan las fechas</h3>
+        <p class="before">Herrajes, vacunas y desparasitaciones “de memoria”. Cuando te acuerdas, ya están vencidos.</p>
+        <div class="after"><b>Con TrotApp:</b> calendario con recordatorios automáticos para el dueño y el encargado.</div>
+      </div>
+      <div class="card pain">
+        <div class="num">DOLOR 05</div>
+        <h3>La reproducción se lleva en un cuaderno</h3>
+        <p class="before">¿Tuvo actividad? ¿Cuándo le toca caballo? ¿Está cargada? ¿De qué semental? Los datos se pierden.</p>
+        <div class="after"><b>Con TrotApp:</b> control reproductivo de cada yegua, con días de gestación y fecha probable de parto.</div>
+      </div>
+      <div class="card pain">
+        <div class="num">DOLOR 06</div>
+        <h3>La información nunca está a la mano</h3>
+        <p class="before">Papeles en la cuadra, fotos en WhatsApp, datos en la cabeza de alguien más.</p>
+        <div class="after"><b>Con TrotApp:</b> todo en tu celular, en cualquier momento, desde cualquier lugar.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section id="funciones">
+  <div class="wrap">
+    <div class="center">
+      <div class="eyebrow">Cómo lo resolvemos</div>
+      <h2>Una ficha que lo dice todo</h2>
+      <p class="lead">Cada función nace de un problema real de la cuadra.</p>
+    </div>
+
+    <!-- 1 ID -->
+    <div class="feature">
+      <div>
+        <div class="eyebrow">Identidad única</div>
+        <h2 style="font-size:clamp(1.6rem,3.2vw,2.3rem)">Nunca más un caballo confundido por su nombre</h2>
+        <p class="lead">Cada caballo tiene datos que lo identifican sin ninguna duda.</p>
         <ul>
-          <li>Vacunas en un carné de papel que nadie encuentra</li>
-          <li>Recetas en fotos de WhatsApp</li>
-          <li>Herrajes y desparasitaciones "de memoria"</li>
-          <li>Si cambias de cuadra, el historial se pierde</li>
+          <li><span class="check">✓</span>Raza, color, edad y fotos</li>
+          <li><span class="check">✓</span>Sexo: semental, castrado o hembra</li>
+          <li><span class="check">✓</span>Si tiene registro y su número de registro</li>
+          <li><span class="check">✓</span>Número de microchip</li>
+          <li><span class="check">✓</span>Árbol genealógico: padres y abuelos</li>
         </ul>
-        <div class="fix">
-          <div class="tag">✅ Con TrotApp</div>
-          <p>Cada caballo tiene su <strong>ficha única</strong>: datos, fotos, vacunas, herrajes, alimentación y todo su historial clínico. Siempre disponible en tu teléfono.</p>
+      </div>
+      <div class="panel">
+        <div class="mini-title" style="font-size:1.1rem">🪪 Identidad · Canela del Valle</div>
+        <div class="id-grid">
+          <div><b>Raza</b>Cuarto de Milla</div>
+          <div><b>Color</b>Alazana</div>
+          <div><b>Sexo</b>Hembra</div>
+          <div><b>Edad</b>7 años (2019)</div>
+          <div><b>Registro</b>Sí · 48213-CR</div>
+          <div><b>Microchip</b>985 112 004 563 219</div>
+        </div>
+        <div class="tree">
+          <div class="node"><small>Padre</small>Tornado Bay</div>
+          <div class="node"><small>Madre</small>Luna Real</div>
+          <div class="node"><small>Abuelos paternos</small>Thunder · Bella Bay</div>
+          <div class="node"><small>Abuelos maternos</small>Rey Sol · Perla</div>
+          <div class="node me">🐎 Canela del Valle</div>
         </div>
       </div>
-      <div class="card pain-card">
-        <div class="tag">😟 Dolor 2</div>
-        <h3>No sabes si el veterinario vino, ni qué encontró</h3>
+    </div>
+
+    <!-- 2 VET + TEAM -->
+    <div class="feature rev">
+      <div>
+        <div class="eyebrow">Equipo de trabajo</div>
+        <h2 style="font-size:clamp(1.6rem,3.2vw,2.3rem)">Todos los que cuidan a tu caballo, conectados</h2>
+        <p class="lead">Arma un equipo para cada caballo. Cada quien registra lo que hizo y el resto se entera.</p>
         <ul>
-          <li>Te enteras días después, si te enteras</li>
-          <li>No sabes qué diagnóstico dio ni qué le aplicó</li>
-          <li>Pagas facturas de visitas que no viste</li>
-          <li>Los controles de seguimiento se olvidan</li>
+          <li><span class="check">✓</span>Roles: dueño, veterinario, herrero, caballerango y entrenador</li>
+          <li><span class="check">✓</span>El veterinario registra qué encontró y qué le hizo</li>
+          <li><span class="check">✓</span>El dueño recibe un aviso de cada visita</li>
+          <li><span class="check">✓</span>Tú decides quién ve y quién edita</li>
         </ul>
-        <div class="fix">
-          <div class="tag">✅ Con TrotApp</div>
-          <p>El veterinario registra la visita desde su celular y tú recibes un <strong>aviso al instante</strong>: hallazgos, tratamiento, fotos y la fecha del próximo control.</p>
+      </div>
+      <div class="panel">
+        <div class="mini-title" style="font-size:1.1rem">👥 Equipo de Canela</div>
+        <div class="team">
+          <div class="member"><span class="av" style="background:#e6f6ee">🧑‍💼</span><div><strong>Mariana</strong><small>Dueña · ve todo</small></div><span class="tag t-green">Dueña</span></div>
+          <div class="member"><span class="av" style="background:#e6f0fd">🩺</span><div><strong>Dra. Ramírez</strong><small>Hoy: “Leve inflamación en mano izquierda. Antiinflamatorio 5 días.”</small></div><span class="tag" style="background:#e6f0fd;color:#1e63b0">Veterinaria</span></div>
+          <div class="member"><span class="av" style="background:#fff4dc">🔨</span><div><strong>Don Luis</strong><small>Último herraje: 13 nov</small></div><span class="tag t-amber">Herrero</span></div>
+          <div class="member"><span class="av" style="background:#f1ede4">🤠</span><div><strong>Pedro</strong><small>Ración y paseo registrados hoy</small></div><span class="tag" style="background:#f1ede4;color:#6b5428">Caballerango</span></div>
+          <div class="member"><span class="av" style="background:#ece7fd">🏇</span><div><strong>Andrés</strong><small>Entrenamiento ligero por gestación</small></div><span class="tag" style="background:#ece7fd;color:#5b3fd0">Entrenador</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3 CALENDAR -->
+    <div class="feature">
+      <div>
+        <div class="eyebrow">Calendario sanitario</div>
+        <h2 style="font-size:clamp(1.6rem,3.2vw,2.3rem)">Sabe cuándo le toca, antes de que se pase</h2>
+        <p class="lead">El dueño y el encargado ven el mismo calendario, con recordatorios automáticos.</p>
+        <ul>
+          <li><span class="check">✓</span>Próximo herraje</li>
+          <li><span class="check">✓</span>Vacunas y refuerzos</li>
+          <li><span class="check">✓</span>Control contra parásitos</li>
+          <li><span class="check">✓</span>Chequeos veterinarios y reproductivos</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <div class="cal-head"><div class="mini-title" style="font-size:1.1rem;margin:0">📅 Diciembre 2026</div><span class="tag t-green">Canela</span></div>
+        <div class="cal" id="cal"></div>
+        <div class="legend">
+          <span><i class="dot" style="background:var(--amber)"></i>Herraje</span>
+          <span><i class="dot" style="background:var(--sky)"></i>Vacuna</span>
+          <span><i class="dot" style="background:var(--violet)"></i>Desparasitación</span>
+          <span><i class="dot" style="background:var(--rose)"></i>Reproducción</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 REPRO -->
+    <div class="feature rev">
+      <div>
+        <div class="eyebrow">Control reproductivo</div>
+        <h2 style="font-size:clamp(1.6rem,3.2vw,2.3rem)">Cada yegua, con su historia reproductiva clara</h2>
+        <p class="lead">El veterinario registra cada chequeo y tú ves en qué etapa va tu yegua.</p>
+        <ul>
+          <li><span class="check">✓</span>Registro de actividad (celo) en cada revisión</li>
+          <li><span class="check">✓</span>Aviso de cuándo le toca caballo</li>
+          <li><span class="check">✓</span>Confirmación de si está cargada</li>
+          <li><span class="check">✓</span>Días y meses de gestación, y fecha probable de parto</li>
+          <li><span class="check">✓</span>Semental con el que fue servida</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <div class="repro-status">
+          <div class="mini-title" style="font-size:1.1rem;margin:0">🤰 Reproducción · Canela</div>
+          <span class="tag t-rose">Cargada</span>
+        </div>
+        <div class="id-grid">
+          <div><b>Servida con</b>Tornado Gold</div>
+          <div><b>Fecha de servicio</b>2 may 2026</div>
+          <div><b>Gestación</b>214 días · 7 meses</div>
+          <div><b>Parto probable</b>~7 abr 2027</div>
+        </div>
+        <div class="bar"><i></i></div>
+        <small style="color:var(--muted)">63% de la gestación (≈ 340 días)</small>
+        <div class="steps-line">
+          <div class="st"><div class="c" style="background:#f59e0b">🔥</div><b>Actividad</b><small>28 abr</small></div>
+          <div class="st"><div class="c" style="background:#e2557a">🐎</div><b>Servicio</b><small>2 may</small></div>
+          <div class="st"><div class="c" style="background:#2f8fe6">🩺</div><b>Confirmada</b><small>18 may</small></div>
+          <div class="st"><div class="c" style="background:#0e9f6e">🤰</div><b>Gestación</b><small>hoy</small></div>
+          <div class="st"><div class="c" style="background:#cbd5e1">🐴</div><b>Parto</b><small>abr</small></div>
         </div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- HOW IT WORKS -->
-<section id="como-funciona" style="background: var(--bg-alt);">
+<!-- HOW -->
+<section style="padding-top:0">
   <div class="wrap">
-    <div class="eyebrow">Cómo funciona</div>
-    <h2>Simple para todos los que cuidan a tu caballo</h2>
-    <div class="grid-3">
-      <div class="card">
-        <div class="step-num">1</div>
-        <h3>Crea la ficha</h3>
-        <p>Registra a tu caballo con su foto, raza, edad y datos de salud. Invita a tu cuadra y a tu veterinario.</p>
-      </div>
-      <div class="card">
-        <div class="step-num">2</div>
-        <h3>El veterinario registra</h3>
-        <p>En cada visita anota qué encontró y qué hizo. Le toma menos de un minuto.</p>
-      </div>
-      <div class="card">
-        <div class="step-num">3</div>
-        <h3>Tú te enteras al momento</h3>
-        <p>Recibes la notificación y todo queda guardado en el historial, para siempre.</p>
+    <div class="dark-box">
+      <div class="eyebrow">Así de simple</div>
+      <h2>Cada dato deja de estar en una libreta y empieza a cuidar a tu caballo.</h2>
+      <p class="lead">TrotApp está pensada para usarse en la cuadra, desde el celular, sin complicaciones.</p>
+      <a href="#unete" class="btn" style="margin-top:12px">Quiero probarla</a>
+      <div class="steps">
+        <div class="card"><div class="stepn">1</div><h3>Registra al caballo</h3><p style="color:var(--muted);margin:0">Su identidad completa: raza, registro, chip, color, sexo y genealogía.</p></div>
+        <div class="card"><div class="stepn">2</div><h3>Invita a su equipo</h3><p style="color:var(--muted);margin:0">Veterinario, herrero, caballerango y entrenador, cada uno con su rol.</p></div>
+        <div class="card"><div class="stepn">3</div><h3>Entérate de todo</h3><p style="color:var(--muted);margin:0">Visitas, pendientes y reproducción, con avisos y calendario.</p></div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- AUDIENCE -->
-<section class="audience">
+<!-- ROLES -->
+<section style="padding-top:0">
   <div class="wrap">
     <div class="eyebrow">Para quién es</div>
-    <h2>Un mismo historial, tres tranquilidades</h2>
-    <div class="grid-3">
-      <div class="card">
-        <div class="icon">🧑‍🌾</div>
-        <h3>Dueños</h3>
-        <p>Sabes cómo está tu caballo aunque no estés en la cuadra.</p>
-      </div>
-      <div class="card">
-        <div class="icon">🏠</div>
-        <h3>Cuadras y pesebreras</h3>
-        <p>Organiza todos los caballos y muestra a los dueños un servicio transparente.</p>
-      </div>
-      <div class="card">
-        <div class="icon">🩺</div>
-        <h3>Veterinarios</h3>
-        <p>Consulta el historial antes de llegar y deja tus registros sin papeleo.</p>
-      </div>
+    <h2>Una app, todo el equipo</h2>
+    <div class="grid-3" style="margin-top:36px">
+      <div class="card role"><div class="ic">🧑‍💼</div><h3>Dueños</h3><p>Sabes cómo está tu caballo aunque no estés en la cuadra.</p></div>
+      <div class="card role"><div class="ic">🩺</div><h3>Veterinarios</h3><p>Ves el historial antes de llegar y registras la visita en un minuto.</p></div>
+      <div class="card role"><div class="ic">🏠</div><h3>Cuadras y caballerangos</h3><p>Organizas todos los caballos y das un servicio transparente.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section id="preguntas" style="background:var(--soft)">
+  <div class="wrap">
+    <div class="center">
+      <h2>Preguntas frecuentes</h2>
+      <p class="lead">Lo que más nos preguntan los dueños.</p>
+    </div>
+    <div class="faq">
+      <div class="faq-row"><h4>¿Cada persona del equipo necesita su propia cuenta?</h4><p>Sí. Así queda claro quién registró qué. Tú, como dueño, decides quién puede ver o editar la ficha de tu caballo.</p></div>
+      <div class="faq-row"><h4>¿Puedo tener varios caballos?</h4><p>Sí. Cada caballo tiene su propia ficha, su propio equipo y su propio calendario.</p></div>
+      <div class="faq-row"><h4>¿Sirve si mi caballo no tiene registro ni chip?</h4><p>Claro. Esos datos son opcionales. Puedes identificarlo con fotos, color, señas y edad.</p></div>
+      <div class="faq-row"><h4>¿Necesito saber de tecnología?</h4><p>No. TrotApp está pensada para usarse en la cuadra, desde el celular, de forma sencilla.</p></div>
     </div>
   </div>
 </section>
@@ -267,7 +512,8 @@
 <!-- CTA -->
 <section class="cta" id="unete">
   <div class="wrap">
-    <h2>Que la salud de tu caballo nunca sea una sorpresa</h2>
+    <div class="eyebrow" style="color:#34d399">Acceso anticipado</div>
+    <h2>Ten la información de tu caballo siempre a la mano</h2>
     <p class="lead">Estamos construyendo TrotApp. Déjanos tu correo y serás de los primeros en probarla.</p>
     <form id="waitlist">
       <input type="email" required placeholder="tu@correo.com" aria-label="Correo electrónico">
@@ -278,11 +524,30 @@
 </section>
 
 <footer>
-  <div class="wrap">© 2026 TrotApp · Hecho con cariño para los caballos 🐴</div>
+  <div class="wrap"><span>© 2026 TrotApp</span><span>Hecho con cariño para los caballos 🐴</span></div>
 </footer>
 
 <script>
-  // Por ahora solo muestra un mensaje; más adelante guardaremos los correos en una base de datos.
+  // Calendario de ejemplo: diciembre 2026 (empieza en martes)
+  (function () {
+    var colors = { h: 'var(--amber)', v: 'var(--sky)', p: 'var(--violet)', r: 'var(--rose)' };
+    var events = { 4: ['p'], 11: ['h'], 20: ['v'], 28: ['r'], 16: ['v', 'p'] };
+    var tints = { h: '#fff4dc', v: '#e6f0fd', p: '#efeafd', r: '#fde8ee' };
+    var today = 2, firstDow = 1, days = 31; // lunes = 0
+    var cal = document.getElementById('cal');
+    var html = ['L','M','M','J','V','S','D'].map(function (d) { return '<div class="dow">' + d + '</div>'; }).join('');
+    for (var i = 0; i < firstDow; i++) html += '<div></div>';
+    for (var d = 1; d <= days; d++) {
+      var ev = events[d] || [];
+      var bg = ev.length ? tints[ev[0]] : '';
+      html += '<div class="d' + (d === today ? ' today' : '') + '" style="background:' + bg + '">' + d +
+        (ev.length ? '<span class="dots">' + ev.map(function (e) { return '<i class="dot" style="background:' + colors[e] + '"></i>'; }).join('') + '</span>' : '') +
+        '</div>';
+    }
+    cal.innerHTML = html;
+  })();
+
+  // Lista de espera: por ahora solo muestra un mensaje (aún no guarda correos)
   document.getElementById('waitlist').addEventListener('submit', function (e) {
     e.preventDefault();
     document.getElementById('thanks').textContent = '¡Gracias! Te avisaremos cuando TrotApp esté lista. 🐎';
