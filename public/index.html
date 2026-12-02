@@ -65,6 +65,8 @@
     nav .btn { padding: 11px 20px; font-size: .98rem; }
     @media (max-width: 960px) { .nav-links { display: none; } }
     @media (max-width: 480px) { .nav-cta { display: none; } }
+    .nav-login { color: var(--ink); text-decoration: none; font-weight: 600; padding: 10px 14px; border-radius: 10px; white-space: nowrap; }
+    .nav-login:hover { background: var(--mint); color: var(--green-dark); }
 
     /* HERO */
     .hero { padding: 56px 0 96px; background: linear-gradient(180deg, #f2fbf6 0%, #fff 70%); }
@@ -232,7 +234,7 @@
       <a href="#preguntas">Preguntas</a>
     </div>
     <div style="display:flex;gap:8px;align-items:center">
-      <a href="/app/" class="btn btn-line" style="padding:11px 16px;font-size:.98rem">Entrar</a>
+      <a href="/app/" class="nav-login">👤 Iniciar sesión</a>
       <a href="#unete" class="btn nav-cta">Acceso anticipado</a>
     </div>
   </div>
@@ -247,7 +249,7 @@
       <p class="lead">Su identidad, su salud, su equipo de trabajo, su calendario y su reproducción en una sola ficha. Lo que haga el veterinario, el herrero o el entrenador, tú lo sabes al momento.</p>
       <div class="hero-ctas">
         <a href="#unete" class="btn">Quiero acceso anticipado</a>
-        <a href="#historia" class="btn btn-line">Conoce la historia</a>
+        <a href="/app/" class="btn btn-line">Iniciar sesión</a>
       </div>
       <div class="chips">
         <span class="chip">Ficha de identidad</span>
