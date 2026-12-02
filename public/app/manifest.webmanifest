@@ -1,0 +1,15 @@
+{
+  "name": "TrotApp",
+  "short_name": "TrotApp",
+  "description": "La información de tu caballo, a la mano.",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#f4f7f5",
+  "theme_color": "#0e9f6e",
+  "lang": "es",
+  "icons": [
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
