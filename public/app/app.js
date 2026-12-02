@@ -208,7 +208,7 @@
       '<div class="ev-body"><div class="ev-top"><strong>' + esc(e.title || t.label) + '</strong><span class="ev-meta">' + fmtShort(e.event_date) + '</span></div>' +
       '<div class="ev-meta">' + (opts.horseName ? esc(opts.horseName) + ' · ' : '') + esc(t.label) + ' · ' + esc(who) + '</div>' +
       (det ? '<div class="ev-detail">' + det + '</div>' : '') +
-      (e.visible_to ? '<div style="margin-top:6px"><span class="tag violet">🔒 Visible solo para algunos</span></div>' : '') +
+      (e.visible_to || e.hidden_from_owner ? '<div class="badges" style="margin-top:6px">' + (e.hidden_from_owner ? '<span class="tag red">🙈 Oculto al dueño</span>' : '') + (e.visible_to ? '<span class="tag violet">🔒 Visible solo para algunos</span>' : '') + '</div>' : '') +
       (canEdit || canDelete ? '<div class="btn-row" style="margin-top:8px">' + (canEdit ? '<a class="btn ghost small" href="#/caballo/' + e.horse_id + '/registro/' + e.id + '">Editar</a>' : '') + (canDelete ? '<button class="btn danger small" data-del-event="' + e.id + '">Borrar</button>' : '') + '</div>' : '') +
       '</div></div>';
   }
@@ -701,15 +701,22 @@
     var canSetPerms = !e || e.created_by === uid() || isOwner;
     var team = [];
     if (canSetPerms) {
-      team = (await q(sb.rpc('horse_team', { hid: h.id }))).filter(function (m) { return !m.is_me && !m.transfer; });
+      var fullTeam = await q(sb.rpc('horse_team', { hid: h.id }));
+      var pendingOwner = fullTeam.filter(function (m) { return m.transfer; })[0];
+      team = fullTeam.filter(function (m) { return !m.is_me && !m.transfer; });
     }
+    // Solo quien hizo el registro puede ocultarlo al dueño, y solo si no es el dueño definitivo
+    var realOwner = isOwner && !pendingOwner;
+    var canHideOwner = canSetPerms && !realOwner && (!e || e.created_by === uid());
+    var ownerLabel = (pendingOwner && pendingOwner.display_name) || h.owner_name || 'el dueño';
     var v = e || { event_date: today(), next_date: t.defNext ? addDays(today(), t.defNext) : '', visible_to: null, editors: [] };
     var editors = v.editors || [];
 
     var perms = '';
     if (canSetPerms) {
       perms = '<fieldset><legend>👁️ ¿Quién puede verlo y editarlo?</legend>' +
-        '<p class="muted small" style="margin-top:0">' + (isOwner ? 'Tú, como dueño, siempre puedes ver y editar.' : 'Tú y el dueño siempre pueden ver y editar.') + '</p>' +
+        '<p class="muted small" style="margin-top:0">' + (realOwner ? 'Tú, como dueño, siempre puedes ver y editar.' : 'Tú siempre puedes ver y editar.' + (canHideOwner ? ' El dueño también, a menos que se lo ocultes.' : '')) + '</p>' +
+        (canHideOwner ? '<label class="check-row hide-owner"><input type="checkbox" name="hidden_from_owner"' + ((e && e.hidden_from_owner) ? ' checked' : '') + '> <span>🙈 Ocultar a ' + esc(ownerLabel) + ' (dueño)<small class="muted">Solo lo verá el equipo que marques abajo.</small></span></label>' : '') +
         (team.length ? '<div class="perm-head"><span></span><span>Ver</span><span>Editar</span></div>' +
           team.map(function (m) {
             var r = ROLES[m.role] || ROLES.dueno;
@@ -719,7 +726,7 @@
               '<input type="checkbox" data-see="' + m.id + '"' + (sees ? ' checked' : '') + ' aria-label="Puede ver">' +
               '<input type="checkbox" data-edit="' + m.id + '"' + (edits ? ' checked' : '') + ' aria-label="Puede editar"></div>';
           }).join('') +
-          '<div class="btn-row" style="margin:10px 0 12px"><button type="button" class="btn small ghost" id="permAll">Todos ven</button><button type="button" class="btn small ghost" id="permNone">Solo yo' + (isOwner ? '' : ' y el dueño') + '</button></div>'
+          '<div class="btn-row" style="margin:10px 0 12px"><button type="button" class="btn small ghost" id="permAll">Todos ven</button><button type="button" class="btn small ghost" id="permNone">Nadie del equipo</button></div>'
           : '<p class="small">Aún no hay más personas en el equipo. ' + (isOwner ? '<a href="#/caballo/' + h.id + '/equipo">Invita a alguien</a>.' : '') + '</p>') +
         '</fieldset>';
     }
@@ -769,6 +776,7 @@
         form.querySelectorAll('[data-see]').forEach(function (c) { if (c.checked) seeIds.push(c.getAttribute('data-see')); else allSee = false; });
         form.querySelectorAll('[data-edit]').forEach(function (c) { if (c.checked) editIds.push(c.getAttribute('data-edit')); });
         row.visible_to = allSee ? null : seeIds;
+        if (canHideOwner) row.hidden_from_owner = form.hidden_from_owner.checked;
         row.editors = editIds;
       }
       try {
