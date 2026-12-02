@@ -21,6 +21,7 @@
   var SEX = { semental: 'Semental', castrado: 'Castrado', yegua: 'Yegua' };
   var ROLES = {
     dueno: { label: 'Dueño', ic: '🧑‍💼' },
+    administrador: { label: 'Administrador', ic: '📋' },
     veterinario: { label: 'Veterinario', ic: '🩺' },
     herrero: { label: 'Herrero', ic: '🔨' },
     caballerango: { label: 'Caballerango', ic: '🤠' },
@@ -441,7 +442,7 @@
       if (isOwner) {
         html += '<div class="section card"><h2>Invitar a alguien</h2><p class="muted small">Se crea un enlace único. Mándalo por WhatsApp: la persona entra o crea su cuenta y queda en el equipo de ' + esc(h.name) + '.</p>' +
           '<form id="inviteForm"><div class="grid2"><div class="field"><label>Rol</label><select name="role">' +
-          ['veterinario', 'herrero', 'caballerango', 'entrenador', 'dueno'].map(function (k) { return '<option value="' + k + '">' + ROLES[k].label + '</option>'; }).join('') +
+          ['administrador', 'veterinario', 'herrero', 'caballerango', 'entrenador', 'dueno'].map(function (k) { return '<option value="' + k + '">' + ROLES[k].label + '</option>'; }).join('') +
           '</select></div><div class="field"><label>Nombre</label><input name="display_name" maxlength="100" placeholder="Ej. Dra. Ramírez" required></div></div>' +
           '<button class="btn block" type="submit">Crear invitación</button></form></div>';
       } else {
@@ -568,7 +569,7 @@
         '<div id="ownerOther" class="hidden"><div class="grid2">' +
         '<div class="field"><label>Nombre del dueño</label><input name="owner_name" maxlength="100" placeholder="Ej. Mariana Torres"></div>' +
         '<div class="field"><label>Tu papel con este caballo</label><select name="creator_role">' +
-        ['caballerango', 'veterinario', 'herrero', 'entrenador'].map(function (k) { return '<option value="' + k + '">' + ROLES[k].label + '</option>'; }).join('') +
+        ['administrador', 'caballerango', 'veterinario', 'herrero', 'entrenador'].map(function (k) { return '<option value="' + k + '">' + ROLES[k].label + '</option>'; }).join('') +
         '</select></div></div><p class="muted small" style="margin-top:0">Al guardar te daremos un enlace para mandárselo al dueño. Cuando lo acepte, el caballo pasará a su cuenta y tú seguirás en su equipo.</p></div>' +
         '</fieldset>' : '') +
       inp('name', 'Nombre', { req: true, ph: 'Ej. Canela del Valle' }) +
