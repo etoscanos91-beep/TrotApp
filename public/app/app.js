@@ -199,12 +199,14 @@
     if (e.treatment) det += '<b>' + esc(t.treatment || 'Notas') + '</b><p>' + esc(e.treatment) + '</p>';
     if (e.next_date) det += '<b>' + esc(t.next) + ':</b> ' + fmt(e.next_date);
     var canDelete = opts.canDelete && (e.created_by === uid() || opts.isOwner);
+    var canEdit = opts.canDelete && (e.created_by === uid() || opts.isOwner || (opts.myMemberId && (e.editors || []).indexOf(opts.myMemberId) >= 0));
     return '<div class="card ev">' +
       '<div class="ev-ic" style="background:' + t.bg + '">' + t.ic + '</div>' +
       '<div class="ev-body"><div class="ev-top"><strong>' + esc(e.title || t.label) + '</strong><span class="ev-meta">' + fmtShort(e.event_date) + '</span></div>' +
       '<div class="ev-meta">' + (opts.horseName ? esc(opts.horseName) + ' · ' : '') + esc(t.label) + ' · ' + esc(who) + '</div>' +
       (det ? '<div class="ev-detail">' + det + '</div>' : '') +
-      (canDelete ? '<div style="margin-top:8px"><button class="btn danger small" data-del-event="' + e.id + '">Borrar</button></div>' : '') +
+      (e.visible_to ? '<div style="margin-top:6px"><span class="tag violet">🔒 Visible solo para algunos</span></div>' : '') +
+      (canEdit || canDelete ? '<div class="btn-row" style="margin-top:8px">' + (canEdit ? '<a class="btn ghost small" href="#/caballo/' + e.horse_id + '/registro/' + e.id + '">Editar</a>' : '') + (canDelete ? '<button class="btn danger small" data-del-event="' + e.id + '">Borrar</button>' : '') + '</div>' : '') +
       '</div></div>';
   }
 
@@ -380,8 +382,9 @@
 
     if (tab === 'bitacora') {
       var evs = await loadEvents(h.id);
+      var myMemberId = isOwner ? null : await q(sb.rpc('my_member_id', { hid: h.id }));
       html += '<a class="btn block" href="#/caballo/' + h.id + '/registrar">+ Registrar algo</a>';
-      html += '<div class="section">' + (evs.length ? '<div class="list">' + evs.map(function (e) { return eventCard(e, { canDelete: true, isOwner: isOwner }); }).join('') + '</div>'
+      html += '<div class="section">' + (evs.length ? '<div class="list">' + evs.map(function (e) { return eventCard(e, { canDelete: true, isOwner: isOwner, myMemberId: myMemberId }); }).join('') + '</div>'
         : '<div class="card empty small">Todavía no hay registros. Empieza con la última visita del veterinario o el último herraje.</div>') + '</div>';
       after = function () {
         $app.querySelectorAll('[data-del-event]').forEach(function (b) {
@@ -626,24 +629,58 @@
     if (h.sex === 'yegua') html += '<p class="small muted" style="margin-top:14px">Para cambiar si está cargada, el semental o los días de gestación, usa la pestaña <a href="#/caballo/' + h.id + '/reproduccion">Reproducción</a>.</p>';
     shell({ back: '#/caballo/' + id, title: 'Registrar' }, html);
   }
-  async function viewEventForm(id, type) {
-    var t = TYPES[type];
-    if (!t) { go('/caballo/' + id + '/registrar'); return; }
+  async function viewEventForm(id, type, eventId) {
     loading();
     var h = await getHorse(id);
     if (!h) { go('/caballos'); return; }
-    var defNext = t.defNext ? addDays(today(), t.defNext) : '';
-    var html = '<div style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><div class="ev-ic" style="background:' + t.bg + ';width:48px;height:48px;font-size:1.5rem">' + t.ic + '</div><div><h1 style="margin:0">' + esc(t.label) + '</h1><div class="muted small">' + esc(h.name) + '</div></div></div>' +
+    var e = null;
+    if (eventId) {
+      e = await q(sb.from('horse_events').select('*').eq('id', eventId).maybeSingle());
+      if (!e) { go('/caballo/' + id + '/bitacora'); return; }
+      type = e.type;
+    }
+    var t = TYPES[type];
+    if (!t) { go('/caballo/' + id + '/registrar'); return; }
+    var isOwner = h.owner_id === uid();
+    var canSetPerms = !e || e.created_by === uid() || isOwner;
+    var team = [];
+    if (canSetPerms) {
+      team = (await q(sb.rpc('horse_team', { hid: h.id }))).filter(function (m) { return !m.is_me; });
+    }
+    var v = e || { event_date: today(), next_date: t.defNext ? addDays(today(), t.defNext) : '', visible_to: null, editors: [] };
+    var editors = v.editors || [];
+
+    var perms = '';
+    if (canSetPerms) {
+      perms = '<fieldset><legend>👁️ ¿Quién puede verlo y editarlo?</legend>' +
+        '<p class="muted small" style="margin-top:0">' + (isOwner ? 'Tú, como dueño, siempre puedes ver y editar.' : 'Tú y el dueño siempre pueden ver y editar.') + '</p>' +
+        (team.length ? '<div class="perm-head"><span></span><span>Ver</span><span>Editar</span></div>' +
+          team.map(function (m) {
+            var r = ROLES[m.role] || ROLES.dueno;
+            var sees = v.visible_to == null || v.visible_to.indexOf(m.id) >= 0 || editors.indexOf(m.id) >= 0;
+            var edits = editors.indexOf(m.id) >= 0;
+            return '<div class="perm-row"><span><strong>' + esc(m.display_name || r.label) + '</strong><small class="muted">' + r.ic + ' ' + esc(r.label) + (m.accepted ? '' : ' · pendiente') + '</small></span>' +
+              '<input type="checkbox" data-see="' + m.id + '"' + (sees ? ' checked' : '') + ' aria-label="Puede ver">' +
+              '<input type="checkbox" data-edit="' + m.id + '"' + (edits ? ' checked' : '') + ' aria-label="Puede editar"></div>';
+          }).join('') +
+          '<div class="btn-row" style="margin:10px 0 12px"><button type="button" class="btn small ghost" id="permAll">Todos ven</button><button type="button" class="btn small ghost" id="permNone">Solo yo' + (isOwner ? '' : ' y el dueño') + '</button></div>'
+          : '<p class="small">Aún no hay más personas en el equipo. ' + (isOwner ? '<a href="#/caballo/' + h.id + '/equipo">Invita a alguien</a>.' : '') + '</p>') +
+        '</fieldset>';
+    }
+
+    var html = '<div style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><div class="ev-ic" style="background:' + t.bg + ';width:48px;height:48px;font-size:1.5rem">' + t.ic + '</div><div><h1 style="margin:0">' + esc(t.label) + '</h1><div class="muted small">' + esc(h.name) + (e ? ' · Editando registro' : '') + '</div></div></div>' +
       '<form id="evForm" class="card"><div id="err"></div>' +
-      '<div class="field"><label>Fecha</label><input type="date" name="event_date" value="' + today() + '" required></div>' +
-      '<div class="field"><label>' + esc(t.title) + ' <span class="opt">opcional</span></label><input name="title" maxlength="120" placeholder="' + esc(t.titlePh) + '"></div>' +
-      (t.findings ? '<div class="field"><label>' + esc(t.findings) + ' <span class="opt">opcional</span></label><textarea name="findings" maxlength="2000"></textarea></div>' : '') +
-      '<div class="field"><label>' + esc(t.treatment) + ' <span class="opt">opcional</span></label><textarea name="treatment" maxlength="2000"></textarea></div>' +
-      '<div class="field"><label>' + esc(t.next) + ' <span class="opt">opcional, crea un pendiente</span></label><input type="date" name="next_date" value="' + defNext + '">' +
+      '<div class="field"><label>Fecha</label><input type="date" name="event_date" value="' + esc(v.event_date || today()) + '" required></div>' +
+      '<div class="field"><label>' + esc(t.title) + ' <span class="opt">opcional</span></label><input name="title" maxlength="120" value="' + esc(v.title || '') + '" placeholder="' + esc(t.titlePh) + '"></div>' +
+      (t.findings ? '<div class="field"><label>' + esc(t.findings) + ' <span class="opt">opcional</span></label><textarea name="findings" maxlength="2000">' + esc(v.findings || '') + '</textarea></div>' : '') +
+      '<div class="field"><label>' + esc(t.treatment) + ' <span class="opt">opcional</span></label><textarea name="treatment" maxlength="2000">' + esc(v.treatment || '') + '</textarea></div>' +
+      '<div class="field"><label>' + esc(t.next) + ' <span class="opt">opcional, crea un pendiente</span></label><input type="date" name="next_date" value="' + esc(v.next_date || '') + '">' +
       '<div class="btn-row" style="margin-top:8px">' + t.quick.map(function (n) { return '<button type="button" class="btn small ghost" data-quick="' + n + '">' + quickLabel(n) + '</button>'; }).join('') +
       '<button type="button" class="btn small ghost" data-quick="0">Sin fecha</button></div></div>' +
-      '<button class="btn block" type="submit">Guardar</button></form>';
-    shell({ back: '#/caballo/' + id + '/registrar', title: 'Registrar' }, html);
+      perms +
+      '<button class="btn block" type="submit">' + (e ? 'Guardar cambios' : 'Guardar') + '</button></form>';
+    shell({ back: e ? '#/caballo/' + id + '/bitacora' : '#/caballo/' + id + '/registrar', title: e ? 'Editar registro' : 'Registrar' }, html);
+
     var form = document.getElementById('evForm');
     form.querySelectorAll('[data-quick]').forEach(function (b) {
       b.onclick = function () {
@@ -651,21 +688,47 @@
         form.next_date.value = n ? addDays(form.event_date.value || today(), n) : '';
       };
     });
+    // Editar implica ver; quitar "ver" quita "editar"
+    form.querySelectorAll('[data-edit]').forEach(function (c) {
+      c.onchange = function () { if (c.checked) form.querySelector('[data-see="' + c.getAttribute('data-edit') + '"]').checked = true; };
+    });
+    form.querySelectorAll('[data-see]').forEach(function (c) {
+      c.onchange = function () { if (!c.checked) form.querySelector('[data-edit="' + c.getAttribute('data-see') + '"]').checked = false; };
+    });
+    var all = document.getElementById('permAll'), none = document.getElementById('permNone');
+    if (all) all.onclick = function () { form.querySelectorAll('[data-see]').forEach(function (c) { c.checked = true; }); };
+    if (none) none.onclick = function () { form.querySelectorAll('[data-see],[data-edit]').forEach(function (c) { c.checked = false; }); };
+
     form.onsubmit = async function (ev) {
       ev.preventDefault();
       var d = formData(form);
       var btn = form.querySelector('button[type=submit]');
       btn.disabled = true; btn.textContent = 'Guardando…';
+      var row = {
+        event_date: d.event_date, title: nul(d.title), findings: nul(d.findings),
+        treatment: nul(d.treatment), next_date: nul(d.next_date)
+      };
+      if (canSetPerms) {
+        var seeIds = [], allSee = true, editIds = [];
+        form.querySelectorAll('[data-see]').forEach(function (c) { if (c.checked) seeIds.push(c.getAttribute('data-see')); else allSee = false; });
+        form.querySelectorAll('[data-edit]').forEach(function (c) { if (c.checked) editIds.push(c.getAttribute('data-edit')); });
+        row.visible_to = allSee ? null : seeIds;
+        row.editors = editIds;
+      }
       try {
-        await q(sb.from('horse_events').insert({
-          horse_id: id, type: type, event_date: d.event_date, title: nul(d.title), findings: nul(d.findings),
-          treatment: nul(d.treatment), next_date: nul(d.next_date), created_by_name: myName()
-        }));
-        toast('Registro guardado ✓');
+        if (e) {
+          await q(sb.from('horse_events').update(row).eq('id', e.id));
+          toast('Cambios guardados ✓');
+        } else {
+          row.horse_id = id; row.type = type; row.created_by_name = myName();
+          await q(sb.from('horse_events').insert(row));
+          toast('Registro guardado ✓');
+        }
         go('/caballo/' + id + '/bitacora');
-      } catch (e) {
-        document.getElementById('err').innerHTML = '<div class="error">' + esc(errMsg(e)) + '</div>';
-        btn.disabled = false; btn.textContent = 'Guardar';
+      } catch (err) {
+        document.getElementById('err').innerHTML = '<div class="error">' + esc(errMsg(err)) + '</div>';
+        btn.disabled = false; btn.textContent = e ? 'Guardar cambios' : 'Guardar';
+        window.scrollTo(0, 0);
       }
     };
   }
@@ -786,6 +849,7 @@
         var id = parts[1], tab = parts[2] || 'ficha';
         if (tab === 'editar') return await viewHorseForm(id);
         if (tab === 'registrar' && parts[3]) return await viewEventForm(id, parts[3]);
+        if (tab === 'registro' && parts[3]) return await viewEventForm(id, null, parts[3]);
         if (tab === 'registrar') return await viewPickType(id);
         if (['ficha', 'bitacora', 'equipo', 'reproduccion'].indexOf(tab) >= 0) return await viewHorse(id, tab);
       }
