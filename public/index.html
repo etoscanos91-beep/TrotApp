@@ -636,11 +636,50 @@
     card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
   });
 
-  // Lista de espera: por ahora solo muestra un mensaje (aún no guarda correos)
-  document.getElementById('waitlist').addEventListener('submit', function (e) {
+  // Lista de espera: guarda el correo en Supabase (tabla "waitlist").
+  // La clave publicable es segura en el navegador: la base de datos solo permite insertar, nunca leer.
+  var SUPABASE_URL = 'https://sbpmefofnappggvecurg.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_rqrNP51x927vmF3tu0HALw_NlOnioiX';
+
+  document.getElementById('waitlist').addEventListener('submit', async function (e) {
     e.preventDefault();
-    document.getElementById('thanks').textContent = '¡Gracias! Te avisaremos cuando TrotApp esté lista. 🐎';
-    this.reset();
+    var form = this;
+    var msg = document.getElementById('thanks');
+    var btn = form.querySelector('button');
+    var email = form.querySelector('input[type=email]').value.trim();
+
+    btn.disabled = true;
+    btn.textContent = 'Enviando…';
+    msg.style.color = '';
+    msg.textContent = '';
+
+    try {
+      var res = await fetch(SUPABASE_URL + '/rest/v1/waitlist', {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=minimal'
+        },
+        body: JSON.stringify({ email: email, source: 'landing' })
+      });
+
+      if (res.ok) {
+        msg.textContent = '¡Gracias! Te avisaremos cuando TrotApp esté lista. 🐎';
+        form.reset();
+      } else if (res.status === 409) {
+        msg.textContent = 'Este correo ya está en la lista. ¡Pronto tendrás noticias! 🐴';
+        form.reset();
+      } else {
+        throw new Error('HTTP ' + res.status);
+      }
+    } catch (err) {
+      msg.style.color = '#f49ab4';
+      msg.textContent = 'No pudimos guardar tu correo. Revisa que esté bien escrito e inténtalo de nuevo.';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Unirme a la lista';
+    }
   });
 </script>
 </body>
