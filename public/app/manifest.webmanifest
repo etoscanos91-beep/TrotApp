@@ -5,8 +5,8 @@
   "start_url": "/app/",
   "scope": "/app/",
   "display": "standalone",
-  "background_color": "#f4f7f5",
-  "theme_color": "#0e9f6e",
+  "background_color": "#f6f1e7",
+  "theme_color": "#2f5d46",
   "lang": "es",
   "icons": [
     { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },

@@ -42,18 +42,18 @@
     otro: { label: 'Otro', ic: '📎' }
   };
   var TYPES = {
-    veterinaria: { label: 'Visita veterinaria', ic: '🩺', cls: 'green', bg: '#e6f6ee', next: 'Próxima revisión', title: 'Motivo de la visita', titlePh: 'Revisión general, cojera, cólico…', findings: '¿Qué encontró?', treatment: '¿Qué le hizo? / Tratamiento', quick: [7, 14, 30] },
-    herraje: { label: 'Herraje', ic: '🔨', cls: 'amber', bg: '#fff4dc', next: 'Próximo herraje', title: 'Tipo de herraje', titlePh: 'Herraje completo, recorte…', treatment: 'Observaciones', quick: [35, 42, 56], defNext: 42 },
-    vacuna: { label: 'Vacuna', ic: '💉', cls: 'sky', bg: '#e6f0fd', next: 'Próximo refuerzo', title: 'Vacuna', titlePh: 'Influenza, tétanos, encefalitis…', treatment: 'Observaciones', quick: [30, 180, 365], defNext: 180 },
-    desparasitacion: { label: 'Desparasitación', ic: '🪱', cls: 'violet', bg: '#efeafd', next: 'Próxima desparasitación', title: 'Producto', titlePh: 'Ivermectina, fenbendazol…', treatment: 'Dosis / observaciones', quick: [60, 90, 120], defNext: 90 },
-    reproduccion: { label: 'Chequeo reproductivo', ic: '🤰', cls: 'rose', bg: '#fde8ee', next: 'Próximo chequeo', title: 'Motivo', titlePh: 'Palpación, ecografía…', findings: 'Resultado', treatment: 'Indicaciones', quick: [7, 14, 30] },
-    entrenamiento: { label: 'Entrenamiento', ic: '🏇', cls: '', bg: '#f1ede4', next: 'Próxima sesión', title: 'Actividad', titlePh: 'Trabajo en pista, cabalgata…', treatment: 'Notas', quick: [1, 2, 7] },
-    otro: { label: 'Otro', ic: '📝', cls: '', bg: '#f6f9f7', next: 'Recordatorio', title: 'Título', titlePh: '¿Qué pasó?', treatment: 'Notas', quick: [7, 30] }
+    veterinaria: { label: 'Visita veterinaria', ic: '🩺', cls: 'green', bg: 'var(--ev-vet)', next: 'Próxima revisión', title: 'Motivo de la visita', titlePh: 'Revisión general, cojera, cólico…', findings: '¿Qué encontró?', treatment: '¿Qué le hizo? / Tratamiento', quick: [7, 14, 30] },
+    herraje: { label: 'Herraje', ic: '🔨', cls: 'amber', bg: 'var(--ev-herraje)', next: 'Próximo herraje', title: 'Tipo de herraje', titlePh: 'Herraje completo, recorte…', treatment: 'Observaciones', quick: [35, 42, 56], defNext: 42 },
+    vacuna: { label: 'Vacuna', ic: '💉', cls: 'sky', bg: 'var(--ev-vacuna)', next: 'Próximo refuerzo', title: 'Vacuna', titlePh: 'Influenza, tétanos, encefalitis…', treatment: 'Observaciones', quick: [30, 180, 365], defNext: 180 },
+    desparasitacion: { label: 'Desparasitación', ic: '🪱', cls: 'violet', bg: 'var(--ev-desp)', next: 'Próxima desparasitación', title: 'Producto', titlePh: 'Ivermectina, fenbendazol…', treatment: 'Dosis / observaciones', quick: [60, 90, 120], defNext: 90 },
+    reproduccion: { label: 'Chequeo reproductivo', ic: '🤰', cls: 'rose', bg: 'var(--ev-repro)', next: 'Próximo chequeo', title: 'Motivo', titlePh: 'Palpación, ecografía…', findings: 'Resultado', treatment: 'Indicaciones', quick: [7, 14, 30] },
+    entrenamiento: { label: 'Entrenamiento', ic: '🏇', cls: '', bg: 'var(--ev-entreno)', next: 'Próxima sesión', title: 'Actividad', titlePh: 'Trabajo en pista, cabalgata…', treatment: 'Notas', quick: [1, 2, 7] },
+    otro: { label: 'Otro', ic: '📝', cls: '', bg: 'var(--ev-otro)', next: 'Recordatorio', title: 'Título', titlePh: '¿Qué pasó?', treatment: 'Notas', quick: [7, 30] }
   };
   var REPRO = {
     vacia: { label: 'Vacía', cls: '' },
     en_celo: { label: 'Con actividad (celo)', cls: 'amber' },
-    servida: { label: 'Servida', cls: 'violet' },
+    servida: { label: 'Servida', cls: 'sky' },
     cargada: { label: 'Cargada', cls: 'rose' },
     parida: { label: 'Parida', cls: 'green' }
   };
@@ -190,10 +190,10 @@
       var h = byHorse[r.horse_id];
       if (!h || h.sex !== 'yegua') return;
       if ((r.status === 'vacia' || r.status === 'en_celo') && r.next_service_date) {
-        items.push({ horse: h, date: r.next_service_date, ic: '🐎', bg: '#fde8ee', label: 'Le toca caballo' });
+        items.push({ horse: h, date: r.next_service_date, ic: '🐎', bg: 'var(--ev-repro)', label: 'Le toca caballo' });
       }
       if (r.status === 'cargada' && r.service_date) {
-        items.push({ horse: h, date: addDays(r.service_date, GESTATION_DAYS), ic: '🍼', bg: '#fde8ee', label: 'Parto probable' });
+        items.push({ horse: h, date: addDays(r.service_date, GESTATION_DAYS), ic: '🍼', bg: 'var(--ev-repro)', label: 'Parto probable' });
       }
     });
     items.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
