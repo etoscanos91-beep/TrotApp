@@ -19,3 +19,8 @@ bitácora (veterinario, herraje, vacunas, desparasitación), pendientes y contro
 - **Datos:** Supabase guarda usuarios, caballos, bitácora, equipo, reproducción y fotos.
   Cada tabla tiene reglas (RLS) para que cada quien solo vea los caballos que le corresponden.
 - **Invitaciones:** el dueño crea un enlace único por persona y lo comparte por WhatsApp.
+- **Equipo y administradores:** el dueño marca quién del equipo "puede administrar" (editar la ficha,
+  invitar o quitar gente, borrar archivos). Solo el dueño decide quién administra y solo él borra el caballo.
+- **Archivos:** recetas, radiografías y estudios por caballo, en una carpeta privada de Supabase (`horse-docs`).
+- **Contactos:** la pestaña Contactos junta a toda la gente que trabaja con tus caballos (con su WhatsApp).
+- **Ranchos:** cada caballo puede tener su rancho o pensión; en Caballos se ven agrupados por lugar.

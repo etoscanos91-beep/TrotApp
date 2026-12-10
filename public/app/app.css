@@ -161,8 +161,8 @@ legend { font-weight: 700; font-size: .9rem; padding: 0 6px; }
 
 /* Bottom nav */
 .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-.bottom .wrap { display: grid; grid-template-columns: repeat(4, 1fr); height: 66px; }
-.bottom a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-decoration: none; color: var(--muted); font-size: .74rem; font-weight: 600; }
+.bottom .wrap { display: grid; grid-template-columns: repeat(5, 1fr); height: 66px; padding: 0 4px; }
+.bottom a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-decoration: none; color: var(--muted); font-size: .7rem; font-weight: 600; min-width: 0; }
 .bottom a span { font-size: 1.3rem; line-height: 1; }
 .bottom a.on { color: var(--green-dark); }
 .bottom a.plus span { width: 42px; height: 42px; border-radius: 14px; background: var(--green); color: #fff; display: grid; place-items: center; font-size: 1.5rem; }
@@ -180,3 +180,22 @@ legend { font-weight: 700; font-size: .9rem; padding: 0 6px; }
 .hide-owner { align-items: flex-start; background: #fde8ec; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
 .hide-owner small { display: block; font-weight: 400; margin-top: 2px; }
 .hide-owner input { margin-top: 2px; flex: none; }
+
+/* Ranchos */
+.tabs.seg { margin: 14px 0 12px; }
+.avatar.place { background: linear-gradient(135deg, #b7e4c7, #2d8f5e); }
+a.tag { text-decoration: none; }
+
+/* Archivos */
+.doc { display: flex; gap: 12px; }
+.doc-thumb { width: 64px; height: 64px; border-radius: 12px; flex: none; display: grid; place-items: center; font-size: 1.7rem; background: var(--soft); overflow: hidden; text-decoration: none; }
+.doc-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Equipo y contactos */
+.manage-row { margin-top: 10px; padding: 10px 12px; background: var(--soft); border-radius: 12px; font-size: .9rem; }
+.manage-row input { accent-color: var(--green); }
+.member .av.initials, .av.initials { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--mint); color: var(--green-dark); font-family: Outfit, sans-serif; font-weight: 800; font-size: 1rem; }
+.av.initials.big-av { width: 76px; height: 76px; font-size: 1.7rem; margin: 0 auto; }
+.contact { display: flex; align-items: center; gap: 8px; }
+.contact .member { flex: 1; min-width: 0; }
+.wa-btn { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: #e7f8ee; text-decoration: none; font-size: 1.2rem; flex: none; }

@@ -1,6 +1,7 @@
 /* TrotApp · MVP
  * App web (sin compilación) que usa Supabase para usuarios, datos y fotos.
- * Rutas con "#": #/ (inicio), #/caballos, #/caballo/:id/:pestaña, #/cuenta, #/invitacion/:token
+ * Rutas con "#": #/ (inicio), #/caballos, #/rancho/:nombre, #/caballo/:id/:pestaña, #/contactos, #/contacto/:clave,
+ *                #/cuenta, #/invitacion/:token
  */
 (function () {
   'use strict';
@@ -25,7 +26,20 @@
     veterinario: { label: 'Veterinario', ic: '🩺' },
     herrero: { label: 'Herrero', ic: '🔨' },
     caballerango: { label: 'Caballerango', ic: '🤠' },
+    pension: { label: 'Dueño de la pensión', ic: '🏡' },
+    hipico: { label: 'Hípico', ic: '🏟️' },
     entrenador: { label: 'Entrenador', ic: '🏇' }
+  };
+  // Papeles que se pueden elegir al invitar a alguien al equipo
+  var TEAM_ROLES = ['veterinario', 'herrero', 'caballerango', 'pension', 'hipico', 'entrenador', 'administrador', 'dueno'];
+  // Archivos por caballo
+  var DOC_KINDS = {
+    receta: { label: 'Receta', ic: '💊' },
+    radiografia: { label: 'Radiografía', ic: '🩻' },
+    estudio: { label: 'Estudio / análisis', ic: '🧪' },
+    foto: { label: 'Foto', ic: '📷' },
+    documento: { label: 'Documento', ic: '📄' },
+    otro: { label: 'Otro', ic: '📎' }
   };
   var TYPES = {
     veterinaria: { label: 'Visita veterinaria', ic: '🩺', cls: 'green', bg: '#e6f6ee', next: 'Próxima revisión', title: 'Motivo de la visita', titlePh: 'Revisión general, cojera, cólico…', findings: '¿Qué encontró?', treatment: '¿Qué le hizo? / Tratamiento', quick: [7, 14, 30] },
@@ -112,6 +126,18 @@
     return o;
   }
   function nul(v) { return v === '' || v == null ? null : v; }
+  // Teléfono → número para WhatsApp (10 dígitos de México = se agrega el 52)
+  function waNumber(phone) {
+    var d = String(phone || '').replace(/\D/g, '');
+    if (d.length === 10) d = '52' + d;
+    return d.length >= 11 ? d : '';
+  }
+  function waUrl(phone, msg) { return 'https://wa.me/' + waNumber(phone) + (msg ? '?text=' + encodeURIComponent(msg) : ''); }
+  // Rancho: misma clave aunque cambien mayúsculas, acentos o espacios
+  function placeKey(name) {
+    return String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+  function fmtSize(n) { return !n ? '' : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
 
   // ---------- Datos ----------
   async function q(promise) {
@@ -226,6 +252,7 @@
       '<a href="#/" class="' + (nav === 'home' ? 'on' : '') + '"><span>🏠</span>Inicio</a>' +
       '<a href="#/caballos" class="' + (nav === 'horses' ? 'on' : '') + '"><span>🐴</span>Caballos</a>' +
       '<a href="#/registrar" class="plus"><span>+</span>Registrar</a>' +
+      '<a href="#/contactos" class="' + (nav === 'contacts' ? 'on' : '') + '"><span>👥</span>Contactos</a>' +
       '<a href="#/cuenta" class="' + (nav === 'account' ? 'on' : '') + '"><span>👤</span>Cuenta</a>' +
       '</div></nav>';
     window.scrollTo(0, 0);
@@ -322,17 +349,87 @@
     shell({ seq: seq,  nav: 'home' }, html);
   }
 
+  // Agrupa los caballos por rancho o pensión (mismo nombre = mismo rancho)
+  function groupPlaces(horses) {
+    var groups = {}, order = [];
+    horses.forEach(function (h) {
+      var k = placeKey(h.place_name) || '_';
+      if (!groups[k]) { groups[k] = { key: k, name: k === '_' ? 'Sin rancho asignado' : h.place_name.trim(), horses: [] }; order.push(k); }
+      groups[k].horses.push(h);
+    });
+    return order.map(function (k) { return groups[k]; }).sort(function (a, b) {
+      if (a.key === '_') return 1; if (b.key === '_') return -1;
+      return a.name.localeCompare(b.name, 'es');
+    });
+  }
+  function pendSummary(pend) {
+    var late = 0, soon = 0;
+    pend.forEach(function (p) { var n = diffDays(today(), p.date); if (n < 0) late++; else if (n <= 7) soon++; });
+    if (late) return '<span class="tag red">' + late + (late === 1 ? ' vencido' : ' vencidos') + '</span>';
+    if (soon) return '<span class="tag amber">' + soon + ' esta semana</span>';
+    return pend.length ? '<span class="tag green">' + pend.length + ' al día</span>' : '<span class="tag">Sin pendientes</span>';
+  }
+
   async function viewHorses() {
     var seq = routeSeq;
     loading();
-    var horses = await loadHorses();
-    var mine = horses.filter(function (h) { return h.owner_id === uid(); });
-    var shared = horses.filter(function (h) { return h.owner_id !== uid(); });
+    var data = await Promise.all([loadHorses(), loadEvents(null, 600), loadRepro()]);
+    var horses = data[0], events = data[1], repros = data[2];
+    var mode = localStorage.getItem('trotapp_horses_mode') || 'ranchos';
+    var hasPlaces = horses.some(function (h) { return placeKey(h.place_name); });
+    if (!hasPlaces) mode = 'todos';
     var html = '<div class="section-head"><h1 style="margin:0">Caballos</h1><a href="#/caballos/nuevo" class="btn small">+ Agregar</a></div>';
-    if (!horses.length) html += '<div class="card empty" style="margin-top:16px"><div class="big">🐴</div><p>Todavía no hay caballos.</p></div>';
-    if (mine.length) html += '<div class="section"><h2>Míos</h2><div class="list">' + mine.map(function (h) { return horseRow(h); }).join('') + '</div></div>';
-    if (shared.length) html += '<div class="section"><h2>Donde soy parte del equipo</h2><div class="list">' + shared.map(function (h) { return horseRow(h); }).join('') + '</div></div>';
-    shell({ seq: seq,  nav: 'horses' }, html);
+    if (!horses.length) {
+      html += '<div class="card empty" style="margin-top:16px"><div class="big">🐴</div><p>Todavía no hay caballos.</p></div>';
+      shell({ seq: seq, nav: 'horses' }, html);
+      return;
+    }
+    if (hasPlaces) {
+      html += '<div class="tabs seg"><button data-mode="ranchos" class="' + (mode === 'ranchos' ? 'on' : '') + '">🏡 Por rancho</button><button data-mode="todos" class="' + (mode === 'todos' ? 'on' : '') + '">🐴 Todos</button></div>';
+    }
+    if (mode === 'ranchos') {
+      html += '<div class="list" style="margin-top:4px">' + groupPlaces(horses).map(function (g) {
+        var pend = pendings(g.horses, events, repros);
+        return '<a class="card horse-row" href="#/rancho/' + encodeURIComponent(g.key) + '">' +
+          '<div class="avatar place">' + (g.key === '_' ? '❔' : '🏡') + '</div>' +
+          '<div class="info"><strong>' + esc(g.name) + '</strong><div class="sub">' + g.horses.length + (g.horses.length === 1 ? ' caballo · ' : ' caballos · ') +
+          esc(g.horses.map(function (h) { return h.name; }).join(', ')) + '</div><div class="badges" style="margin-top:4px">' + pendSummary(pend) + '</div></div>' +
+          '<span class="chev">›</span></a>';
+      }).join('') + '</div>';
+    } else {
+      var mine = horses.filter(function (h) { return h.owner_id === uid(); });
+      var shared = horses.filter(function (h) { return h.owner_id !== uid(); });
+      if (mine.length) html += '<div class="section"><h2>Míos</h2><div class="list">' + mine.map(function (h) { return horseRow(h); }).join('') + '</div></div>';
+      if (shared.length) html += '<div class="section"><h2>Donde soy parte del equipo</h2><div class="list">' + shared.map(function (h) { return horseRow(h); }).join('') + '</div></div>';
+      if (!hasPlaces) html += '<p class="muted small" style="margin-top:16px">💡 Escribe el rancho o pensión en la ficha de cada caballo (botón Editar) y aquí podrás verlos agrupados por lugar.</p>';
+    }
+    shell({ seq: seq, nav: 'horses' }, html);
+    $app.querySelectorAll('.seg [data-mode]').forEach(function (b) {
+      b.onclick = function () { localStorage.setItem('trotapp_horses_mode', b.getAttribute('data-mode')); viewHorses(); };
+    });
+  }
+
+  // ---------- Vista: un rancho o pensión ----------
+  async function viewPlace(key) {
+    var seq = routeSeq;
+    loading();
+    var data = await Promise.all([loadHorses(), loadEvents(null, 600), loadRepro()]);
+    var g = groupPlaces(data[0]).filter(function (x) { return x.key === key; })[0];
+    if (!g) { shell({ seq: seq, back: '#/caballos', title: 'Rancho' }, '<div class="card empty">Ya no hay caballos en este lugar.</div>'); return; }
+    var pend = pendings(g.horses, data[1], data[2]);
+    var owners = {};
+    function otherOwner(h) { return (h.owner_id !== uid() || h.creator_role) && h.owner_name; }
+    g.horses.forEach(function (h) { if (otherOwner(h)) owners[h.owner_name] = 1; });
+    var html = '<div class="hero-horse"><div class="avatar lg place">' + (key === '_' ? '❔' : '🏡') + '</div><div style="min-width:0"><h1>' + esc(g.name) + '</h1>' +
+      '<div class="muted small">' + g.horses.length + (g.horses.length === 1 ? ' caballo' : ' caballos') + (Object.keys(owners).length ? ' · Dueños: ' + esc(Object.keys(owners).join(', ')) : '') + '</div>' +
+      '<div class="badges">' + pendSummary(pend) + '</div></div></div>';
+    html += '<div class="section"><div class="section-head"><h2>📅 Pendientes</h2><span class="muted small">' + pend.length + '</span></div>' +
+      (pend.length ? '<div class="list">' + pend.map(function (p) { return pendRow(p, true); }).join('') + '</div>' : '<div class="card empty small">Sin pendientes en este lugar.</div>') + '</div>';
+    html += '<div class="section"><h2>🐴 Caballos</h2><div class="list">' + g.horses.map(function (h) {
+      return horseRow(h, otherOwner(h) ? '<div class="sub">Dueño: ' + esc(h.owner_name) + '</div>' : '');
+    }).join('') + '</div></div>';
+    if (key === '_') html += '<p class="muted small" style="margin-top:14px">Para mover un caballo a un rancho, abre su ficha, toca <b>Editar</b> y escribe el rancho o pensión.</p>';
+    shell({ seq: seq, back: '#/caballos', title: g.name }, html);
   }
 
   // ---------- Vistas: ficha del caballo ----------
@@ -341,8 +438,14 @@
     if (h) await attachPhotos([h]);
     return h;
   }
+  // ¿Qué puedo hacer con este caballo? Dueño o administrador del equipo
+  async function myAccess(h) {
+    if (h.owner_id === uid()) return { isOwner: true, canManage: true, memberId: null };
+    var m = (await q(sb.from('horse_members').select('id, can_manage').eq('horse_id', h.id).eq('user_id', uid())))[0];
+    return { isOwner: false, canManage: !!(m && m.can_manage), memberId: m ? m.id : null };
+  }
   function horseTabs(h, tab) {
-    var tabs = [['ficha', 'Ficha'], ['bitacora', 'Bitácora'], ['equipo', 'Equipo']];
+    var tabs = [['ficha', 'Ficha'], ['bitacora', 'Bitácora'], ['archivos', 'Archivos'], ['equipo', 'Equipo']];
     if (h.sex === 'yegua') tabs.push(['reproduccion', 'Reproducción']);
     return '<div class="htabs">' + tabs.map(function (t) {
       return '<a href="#/caballo/' + h.id + (t[0] === 'ficha' ? '' : '/' + t[0]) + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</a>';
@@ -354,6 +457,7 @@
       '<div class="muted small">' + esc(horseSub(h) || 'Completa su ficha') + '</div>' +
       '<div class="badges">' + (h.is_registered && h.registration_number ? '<span class="tag green">Reg. ' + esc(h.registration_number) + '</span>' : '') +
       (h.microchip ? '<span class="tag sky">Chip ' + esc(h.microchip) + '</span>' : '') +
+      (placeKey(h.place_name) ? '<a class="tag" href="#/rancho/' + encodeURIComponent(placeKey(h.place_name)) + '">🏡 ' + esc(h.place_name) + '</a>' : '') +
       (!isOwner ? '<span class="tag violet">Soy parte del equipo</span>' : '') + '</div></div></div>';
   }
 
@@ -362,20 +466,22 @@
     loading();
     var h = await getHorse(id);
     if (!h) { shell({ seq: seq,  back: '#/caballos', title: 'Caballo' }, '<div class="card empty">No encontramos este caballo o no tienes acceso.</div>'); return; }
-    var isOwner = h.owner_id === uid();
-    var action = isOwner && tab === 'ficha' ? '<a class="btn small ghost" href="#/caballo/' + h.id + '/editar">Editar</a>' : '';
+    var acc = await myAccess(h);
+    var isOwner = acc.isOwner, canManage = acc.canManage;
+    var action = canManage && tab === 'ficha' ? '<a class="btn small ghost" href="#/caballo/' + h.id + '/editar">Editar</a>' : '';
     var html = horseHeader(h) + horseTabs(h, tab);
     var after = null;
 
     if (tab === 'ficha') {
       var data = await Promise.all([loadEvents(h.id), loadRepro(h.id)]);
       var pend = pendings([h], data[0], data[1]);
-      var transfer = isOwner ? (await q(sb.from('horse_members').select('display_name').eq('horse_id', h.id).eq('transfer_ownership', true)))[0] : null;
+      var transfer = canManage ? (await q(sb.from('horse_members').select('display_name').eq('horse_id', h.id).eq('transfer_ownership', true)))[0] : null;
       if (transfer) html += '<div class="notice" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>👑 <strong>' + esc(transfer.display_name || 'El dueño') + '</strong> aún no se une a TrotApp.</span><a class="btn small" href="#/caballo/' + h.id + '/compartir">Compartir con el dueño</a></div>';
       html += '<a class="btn block" href="#/caballo/' + h.id + '/registrar">+ Registrar algo</a>';
       html += '<div class="section"><h2>📅 Pendientes</h2>' + (pend.length ? '<div class="list">' + pend.map(function (p) { return pendRow(p, false); }).join('') + '</div>' : '<div class="card empty small">Sin pendientes.</div>') + '</div>';
       html += '<div class="section"><h2>🪪 Identidad</h2><div class="kv">' +
         (h.owner_name ? '<div class="full"><b>Dueño</b><span>' + esc(h.owner_name) + (transfer ? ' · aún no se une' : '') + '</span></div>' : '') +
+        (h.place_name ? '<div class="full"><b>Rancho o pensión</b><span>' + esc(h.place_name) + '</span></div>' : '') +
         kv('Raza', h.breed) + kv('Color', h.color) + kv('Sexo', h.sex && SEX[h.sex]) +
         kv('Edad', h.birth_date ? age(h.birth_date) + ' (' + fmt(h.birth_date) + ')' : null) +
         kv('Registro', h.is_registered ? 'Sí' + (h.registration_number ? ' · ' + h.registration_number : '') : 'No') +
@@ -392,7 +498,7 @@
 
     if (tab === 'bitacora') {
       var evs = await loadEvents(h.id);
-      var myMemberId = isOwner ? null : await q(sb.rpc('my_member_id', { hid: h.id }));
+      var myMemberId = acc.memberId;
       html += '<a class="btn block" href="#/caballo/' + h.id + '/registrar">+ Registrar algo</a>';
       html += '<div class="section">' + (evs.length ? '<div class="list">' + evs.map(function (e) { return eventCard(e, { canDelete: true, isOwner: isOwner, myMemberId: myMemberId }); }).join('') + '</div>'
         : '<div class="card empty small">Todavía no hay registros. Empieza con la última visita del veterinario o el último herraje.</div>') + '</div>';
@@ -407,46 +513,128 @@
       };
     }
 
+    if (tab === 'archivos') {
+      var docs = await q(sb.from('horse_documents').select('*').eq('horse_id', h.id).order('doc_date', { ascending: false }).order('created_at', { ascending: false }));
+      var urls = {};
+      if (docs.length) {
+        var su = await sb.storage.from('horse-docs').createSignedUrls(docs.map(function (d) { return d.file_path; }), 3600);
+        (su.data || []).forEach(function (x) { if (x.signedUrl) urls[x.path] = x.signedUrl; });
+      }
+      html += '<form id="docForm" class="card"><h2>📎 Subir archivo</h2><p class="muted small">Recetas, radiografías, estudios, facturas o cualquier papel importante de ' + esc(h.name) + '. Fotos o PDF de hasta 15 MB. Lo ve todo el equipo.</p><div id="err"></div>' +
+        '<div class="field"><label>Archivo</label><input type="file" name="file" accept="image/*,application/pdf,.pdf,.heic" required></div>' +
+        '<div class="grid2"><div class="field"><label>Tipo</label><select name="kind">' + Object.keys(DOC_KINDS).map(function (k) { return '<option value="' + k + '">' + DOC_KINDS[k].ic + ' ' + DOC_KINDS[k].label + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field"><label>Fecha</label><input type="date" name="doc_date" value="' + today() + '" required></div></div>' +
+        '<div class="field"><label>Título</label><input name="title" maxlength="120" required placeholder="Ej. Receta antiinflamatorio, Rx mano izquierda"></div>' +
+        '<div class="field"><label>Notas <span class="opt">opcional</span></label><textarea name="notes" maxlength="1000" style="min-height:60px"></textarea></div>' +
+        '<button class="btn block" type="submit">Subir archivo</button></form>';
+      html += '<div class="section">' + (docs.length ? '<div class="list">' + docs.map(function (d) {
+        var k = DOC_KINDS[d.kind] || DOC_KINDS.otro, url = urls[d.file_path];
+        var isImg = /^image\//.test(d.mime_type || '') && !/hei[cf]/.test(d.mime_type || '');
+        var who = d.uploaded_by === uid() ? 'Tú' : (d.uploaded_by_name || 'Equipo');
+        var canDel = d.uploaded_by === uid() || canManage;
+        return '<div class="card doc">' +
+          (url ? '<a class="doc-thumb" href="' + esc(url) + '" target="_blank" rel="noopener">' + (isImg ? '<img src="' + esc(url) + '" alt="">' : k.ic) + '</a>' : '<div class="doc-thumb">' + k.ic + '</div>') +
+          '<div class="ev-body"><div class="ev-top"><strong>' + esc(d.title) + '</strong><span class="ev-meta">' + fmtShort(d.doc_date) + '</span></div>' +
+          '<div class="ev-meta">' + esc(k.label) + ' · ' + esc(who) + (d.size_bytes ? ' · ' + fmtSize(d.size_bytes) : '') + '</div>' +
+          (d.notes ? '<p class="small" style="margin:6px 0 0;white-space:pre-wrap">' + esc(d.notes) + '</p>' : '') +
+          '<div class="btn-row" style="margin-top:8px">' + (url ? '<a class="btn ghost small" href="' + esc(url) + '" target="_blank" rel="noopener">Abrir</a>' : '') +
+          (canDel ? '<button class="btn danger small" data-del-doc="' + d.id + '">Borrar</button>' : '') + '</div></div></div>';
+      }).join('') + '</div>' : '<div class="card empty small">Aún no hay archivos. Sube la última receta o radiografía para tenerla siempre a la mano.</div>') + '</div>';
+      after = function () {
+        var f = document.getElementById('docForm');
+        f.onsubmit = async function (ev) {
+          ev.preventDefault();
+          var d = formData(f), file = f.file.files[0];
+          var btn = f.querySelector('button[type=submit]');
+          document.getElementById('err').innerHTML = '';
+          btn.disabled = true; btn.textContent = 'Subiendo…';
+          try {
+            await uploadDoc(h, file, d);
+            toast('Archivo guardado 📎');
+            viewHorse(id, 'archivos');
+          } catch (e) {
+            document.getElementById('err').innerHTML = '<div class="error">' + esc(errMsg(e)) + '</div>';
+            btn.disabled = false; btn.textContent = 'Subir archivo';
+          }
+        };
+        $app.querySelectorAll('[data-del-doc]').forEach(function (b) {
+          b.onclick = async function () {
+            if (!confirm('¿Borrar este archivo? Nadie del equipo podrá verlo.')) return;
+            var doc = docs.filter(function (x) { return x.id === b.getAttribute('data-del-doc'); })[0];
+            try {
+              await q(sb.from('horse_documents').delete().eq('id', doc.id));
+              await sb.storage.from('horse-docs').remove([doc.file_path]);
+              toast('Archivo borrado'); viewHorse(id, 'archivos');
+            } catch (e) { alert(errMsg(e)); }
+          };
+        });
+      };
+    }
+
     if (tab === 'equipo') {
       var team = await q(sb.rpc('horse_team', { hid: h.id }));
-      var invites = isOwner ? await q(sb.from('horse_members').select('id, invite_token, role, display_name, user_id').eq('horse_id', h.id)) : [];
+      var invites = canManage ? await q(sb.from('horse_members').select('id, invite_token').eq('horse_id', h.id).is('user_id', null)) : [];
       var tokenById = {};
       invites.forEach(function (m) { tokenById[m.id] = m.invite_token; });
-      html += '<div class="list">';
       var pendingOwner = team.filter(function (m) { return m.transfer; })[0];
+      html += '<div class="list">';
       if (pendingOwner) {
         html += '<div class="card member"><div class="av">🧑‍💼</div><div class="info"><strong>' + (isOwner ? 'Tú' : 'Quien registró el caballo') + '</strong><div class="muted small">Administra la ficha hasta que el dueño acepte</div></div><span class="tag sky">Administra</span></div>';
       } else {
         html += '<div class="card member"><div class="av">🧑‍💼</div><div class="info"><strong>' + (isOwner ? 'Tú' : esc(h.owner_name || 'Dueño del caballo')) + '</strong><div class="muted small">Dueño · ve y edita todo</div></div><span class="tag green">Dueño</span></div>';
       }
       team.forEach(function (m) {
+        var link = tokenById[m.id] ? inviteLink(tokenById[m.id]) : null;
+        var hasWa = !m.is_me && waNumber(m.phone);
         if (m.transfer) {
-          var olink = tokenById[m.id] ? inviteLink(tokenById[m.id]) : null;
           html += '<div class="card"><div class="member"><div class="av">👑</div><div class="info"><strong>' + esc(m.display_name || 'Dueño') + '</strong>' +
             '<div class="muted small">Dueño · aún no se une</div></div><span class="tag amber">Pendiente</span></div>' +
-            (isOwner && olink ? '<div class="btn-row" style="margin-top:10px"><a class="btn small" target="_blank" rel="noopener" href="' + esc(waOwnerLink(m.display_name, h.name, olink)) + '">Enviar al dueño por WhatsApp</a><button class="btn small ghost" data-copy="' + esc(olink) + '">Copiar enlace</button></div>' : '') +
+            (canManage && link ? '<div class="btn-row" style="margin-top:10px"><a class="btn small" target="_blank" rel="noopener" href="' + esc(waOwnerLink(m.display_name, h.name, link, m.phone)) + '">Enviar al dueño por WhatsApp</a><button class="btn small ghost" data-copy="' + esc(link) + '">Copiar enlace</button></div>' : '') +
             '</div>';
           return;
         }
         var r = ROLES[m.role] || ROLES.dueno;
-        var link = tokenById[m.id] ? inviteLink(tokenById[m.id]) : null;
+        var canRemove = isOwner || (canManage && !m.can_manage);
         html += '<div class="card"><div class="member"><div class="av">' + r.ic + '</div><div class="info"><strong>' + esc(m.is_me ? 'Tú' : (m.display_name || r.label)) + '</strong>' +
-          '<div class="muted small">' + esc(r.label) + ' · ' + (m.accepted ? 'Activo' : 'Invitación pendiente') + '</div></div>' +
-          '<span class="tag ' + (m.accepted ? 'green' : 'amber') + '">' + (m.accepted ? 'Activo' : 'Pendiente') + '</span></div>' +
-          (isOwner ? '<div class="btn-row" style="margin-top:10px">' +
-            (!m.accepted && link ? '<a class="btn small" target="_blank" rel="noopener" href="' + esc(waLink(m.display_name, r.label, h.name, link)) + '">Enviar por WhatsApp</a><button class="btn small ghost" data-copy="' + esc(link) + '">Copiar enlace</button>' : '') +
-            '<button class="btn small danger" data-remove="' + m.id + '">Quitar</button></div>' : '') +
-          '</div>';
+          '<div class="muted small">' + esc(r.label) + ' · ' + (m.accepted ? 'En TrotApp' : 'Aún no acepta') + (m.phone && !m.is_me ? ' · ' + esc(m.phone) : '') + '</div>' +
+          '<div class="badges" style="margin-top:4px">' + (m.can_manage ? '<span class="tag sky">🔑 Administra</span>' : '') +
+          '<span class="tag ' + (m.accepted ? 'green' : 'amber') + '">' + (m.accepted ? 'Activo' : 'Pendiente') + '</span></div></div></div>' +
+          (isOwner ? '<label class="check-row manage-row"><input type="checkbox" data-manage="' + m.id + '"' + (m.can_manage ? ' checked' : '') + '> Puede administrar la información de ' + esc(h.name) + '</label>' : '') +
+          '<div class="btn-row" style="margin-top:10px">' +
+          (canManage && !m.accepted && link ? '<a class="btn small" target="_blank" rel="noopener" href="' + esc(waLink(m.display_name, r.label, h.name, link, m.phone)) + '">Enviar invitación por WhatsApp</a><button class="btn small ghost" data-copy="' + esc(link) + '">Copiar enlace</button>' : '') +
+          (hasWa && m.accepted ? '<a class="btn small ghost" target="_blank" rel="noopener" href="' + esc(waUrl(m.phone)) + '">💬 WhatsApp</a>' : '') +
+          (m.user_id && !m.is_me ? '<a class="btn small ghost" href="#/contacto/' + m.user_id + '">Ver perfil</a>' : '') +
+          (m.is_me && !isOwner ? '<button class="btn small danger" data-leave="' + m.id + '">Salir del equipo</button>' : '') +
+          (!m.is_me && canRemove ? '<button class="btn small danger" data-remove="' + m.id + '">Quitar</button>' : '') +
+          '</div></div>';
       });
       html += '</div>';
-      if (isOwner) {
+      if (canManage) {
+        var contacts = await loadContacts();
+        var inTeam = {};
+        team.forEach(function (m) { if (m.user_id) inTeam[m.user_id] = 1; });
+        inTeam[h.owner_id] = 1;
+        var addable = contacts.filter(function (c) { return c.user_id && !inTeam[c.user_id]; });
         html += '<div class="section card"><h2>Invitar a alguien</h2><p class="muted small">Se crea un enlace único. Mándalo por WhatsApp: la persona entra o crea su cuenta y queda en el equipo de ' + esc(h.name) + '.</p>' +
           '<form id="inviteForm"><div class="grid2"><div class="field"><label>Rol</label><select name="role">' +
-          ['administrador', 'veterinario', 'herrero', 'caballerango', 'entrenador', 'dueno'].map(function (k) { return '<option value="' + k + '">' + ROLES[k].label + '</option>'; }).join('') +
+          TEAM_ROLES.map(function (k) { return '<option value="' + k + '">' + ROLES[k].ic + ' ' + ROLES[k].label + '</option>'; }).join('') +
           '</select></div><div class="field"><label>Nombre</label><input name="display_name" maxlength="100" placeholder="Ej. Dra. Ramírez" required></div></div>' +
+          '<div class="field"><label>WhatsApp <span class="opt">opcional, para mandarle el enlace directo</span></label><input name="phone" type="tel" maxlength="30" placeholder="Ej. 55 1234 5678"></div>' +
+          (isOwner ? '<label class="check-row" style="margin-bottom:14px"><input type="checkbox" name="can_manage"> Puede administrar la información de ' + esc(h.name) + '</label>' : '') +
           '<button class="btn block" type="submit">Crear invitación</button></form></div>';
+        if (addable.length) {
+          html += '<div class="section card"><h2>Agregar de tus contactos</h2><p class="muted small">Personas que ya usan TrotApp con tus otros caballos. Quedan en el equipo al momento, sin enlace.</p>' +
+            '<form id="contactForm"><div class="grid2"><div class="field"><label>Persona</label><select name="contact">' +
+            addable.map(function (c) { return '<option value="' + c.user_id + '" data-role="' + c.role + '">' + esc(c.name) + ' · ' + esc((ROLES[c.role] || ROLES.dueno).label) + '</option>'; }).join('') +
+            '</select></div><div class="field"><label>Rol con ' + esc(h.name) + '</label><select name="role">' +
+            TEAM_ROLES.map(function (k) { return '<option value="' + k + '"' + (k === addable[0].role ? ' selected' : '') + '>' + ROLES[k].ic + ' ' + ROLES[k].label + '</option>'; }).join('') +
+            '</select></div></div>' +
+            (isOwner ? '<label class="check-row" style="margin-bottom:14px"><input type="checkbox" name="can_manage"> Puede administrar la información de ' + esc(h.name) + '</label>' : '') +
+            '<button class="btn block ghost" type="submit">Agregar al equipo</button></form></div>';
+        }
+        html += '<p class="muted small" style="margin-top:14px">🔑 <b>Administrar</b> = editar la ficha y la foto, invitar o quitar gente y borrar archivos. Solo el dueño decide quién administra y solo el dueño puede borrar el caballo.</p>';
       } else {
-        html += '<p class="muted small" style="margin-top:14px">Solo el dueño puede invitar o quitar personas del equipo.</p>';
+        html += '<p class="muted small" style="margin-top:14px">Solo el dueño o quien administra puede invitar o quitar personas del equipo.</p>';
       }
       after = function () {
         $app.querySelectorAll('[data-copy]').forEach(function (b) {
@@ -459,16 +647,43 @@
             catch (e) { alert(errMsg(e)); }
           };
         });
+        $app.querySelectorAll('[data-leave]').forEach(function (b) {
+          b.onclick = async function () {
+            if (!confirm('¿Salir del equipo de ' + h.name + '? Ya no podrás verlo.')) return;
+            try { await q(sb.from('horse_members').delete().eq('id', b.getAttribute('data-leave'))); toast('Saliste del equipo'); go('/caballos'); }
+            catch (e) { alert(errMsg(e)); }
+          };
+        });
+        $app.querySelectorAll('[data-manage]').forEach(function (c) {
+          c.onchange = async function () {
+            try { await q(sb.from('horse_members').update({ can_manage: c.checked }).eq('id', c.getAttribute('data-manage'))); toast(c.checked ? 'Ahora puede administrar' : 'Ya no administra'); viewHorse(id, 'equipo'); }
+            catch (e) { c.checked = !c.checked; alert(errMsg(e)); }
+          };
+        });
         var f = document.getElementById('inviteForm');
         if (f) f.onsubmit = async function (ev) {
           ev.preventDefault();
           var d = formData(f);
+          var row = { horse_id: h.id, role: d.role, display_name: d.display_name, phone: nul(d.phone) };
+          if (isOwner) row.can_manage = !!(f.can_manage && f.can_manage.checked);
           try {
-            await q(sb.from('horse_members').insert({ horse_id: h.id, role: d.role, display_name: d.display_name }));
+            await q(sb.from('horse_members').insert(row));
             toast('Invitación creada. Ahora envíala por WhatsApp.');
             viewHorse(id, 'equipo');
           } catch (e) { alert(errMsg(e)); }
         };
+        var cf = document.getElementById('contactForm');
+        if (cf) {
+          cf.contact.onchange = function () { cf.role.value = cf.contact.selectedOptions[0].getAttribute('data-role'); };
+          cf.onsubmit = async function (ev) {
+            ev.preventDefault();
+            try {
+              await q(sb.rpc('add_contact_to_horse', { hid: h.id, contact: cf.contact.value, member_role: cf.role.value, manage: !!(cf.can_manage && cf.can_manage.checked) }));
+              toast('Agregado al equipo ✓');
+              viewHorse(id, 'equipo');
+            } catch (e) { alert(errMsg(e)); }
+          };
+        }
       };
     }
 
@@ -535,13 +750,13 @@
     return html + '</div>';
   }
   function inviteLink(token) { return location.origin + '/app/#/invitacion/' + token; }
-  function waOwnerLink(name, horse, link) {
+  function waOwnerLink(name, horse, link, phone) {
     var msg = 'Hola' + (name ? ' ' + name : '') + ', registré a ' + horse + ' en TrotApp para que tengas toda su información a la mano: su ficha, visitas del veterinario, herrajes, vacunas y pendientes. Entra con este enlace, crea tu cuenta y quedará a tu nombre: ' + link;
-    return 'https://wa.me/?text=' + encodeURIComponent(msg);
+    return waUrl(phone, msg);
   }
-  function waLink(name, role, horse, link) {
-    var msg = 'Hola' + (name ? ' ' + name : '') + ', te invito a ser ' + role.toLowerCase() + ' de ' + horse + ' en TrotApp, para que registres lo que le hagas y todos estemos enterados: ' + link;
-    return 'https://wa.me/?text=' + encodeURIComponent(msg);
+  function waLink(name, role, horse, link, phone) {
+    var msg = 'Hola' + (name ? ' ' + name : '') + ', te invito a ser parte del equipo de ' + horse + ' (' + role.toLowerCase() + ') en TrotApp, para que registres lo que le hagas y todos estemos enterados: ' + link;
+    return waUrl(phone, msg);
   }
   function copy(text) {
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Enlace copiado'); }, function () { prompt('Copia el enlace:', text); });
@@ -551,50 +766,58 @@
   // ---------- Vistas: crear / editar caballo ----------
   async function viewHorseForm(id) {
     var seq = routeSeq;
-    var h = {};
+    var h = {}, acc = { isOwner: true, canManage: true };
+    loading();
     if (id) {
-      loading();
       h = await getHorse(id);
-      if (!h || h.owner_id !== uid()) { shell({ seq: seq,  back: '#/caballos', title: 'Editar' }, '<div class="card empty">Solo el dueño puede editar la ficha.</div>'); return; }
+      acc = h ? await myAccess(h) : acc;
+      if (!h || !acc.canManage) { shell({ seq: seq,  back: '#/caballos', title: 'Editar' }, '<div class="card empty">Solo el dueño o quien administra puede editar la ficha.</div>'); return; }
     }
+    // Nombres de ranchos que ya existen, para no escribirlos distinto cada vez
+    var placeNames = [], seenPlaces = {};
+    (await q(sb.from('horses').select('place_name').not('place_name', 'is', null))).forEach(function (x) {
+      var k = placeKey(x.place_name);
+      if (k && !seenPlaces[k]) { seenPlaces[k] = 1; placeNames.push(x.place_name.trim()); }
+    });
     function inp(name, label, opts) {
       opts = opts || {};
       return '<div class="field"><label>' + label + (opts.req ? '' : ' <span class="opt">opcional</span>') + '</label><input name="' + name + '" type="' + (opts.type || 'text') + '" maxlength="' + (opts.max || 80) + '" value="' + esc(h[name] || '') + '" placeholder="' + esc(opts.ph || '') + '"' + (opts.req ? ' required' : '') + '></div>';
     }
     var html = '<form id="horseForm"><div id="err"></div>' +
       '<div class="field"><label>Foto <span class="opt">opcional</span></label><div style="display:flex;gap:12px;align-items:center">' + avatar(h) + '<input type="file" name="photo" accept="image/*"></div></div>' +
-      (!id ? '<fieldset><legend>¿Quién es el dueño?</legend>' +
-        '<label class="check-row" style="margin-bottom:10px"><input type="radio" name="owner_mode" value="me" checked> Yo soy el dueño</label>' +
-        '<label class="check-row" style="margin-bottom:12px"><input type="radio" name="owner_mode" value="other"> Es de otra persona</label>' +
-        '<div id="ownerOther" class="hidden"><div class="grid2">' +
+      (!id ? '<fieldset><legend>¿Cuál es tu papel con este caballo?</legend>' +
+        '<div class="field"><select name="creator_role">' +
+        ['dueno', 'veterinario', 'herrero', 'caballerango', 'pension', 'hipico', 'entrenador', 'administrador'].map(function (k) {
+          return '<option value="' + k + '">' + ROLES[k].ic + ' ' + (k === 'dueno' ? 'Soy el dueño' : ROLES[k].label) + '</option>';
+        }).join('') + '</select></div>' +
+        '<div id="ownerOther" class="hidden"><p class="small" style="margin-top:0"><b>¿Quién es el dueño?</b></p><div class="grid2">' +
         '<div class="field"><label>Nombre del dueño</label><input name="owner_name" maxlength="100" placeholder="Ej. Mariana Torres"></div>' +
-        '<div class="field"><label>Tu papel con este caballo</label><select name="creator_role">' +
-        ['administrador', 'caballerango', 'veterinario', 'herrero', 'entrenador'].map(function (k) { return '<option value="' + k + '">' + ROLES[k].label + '</option>'; }).join('') +
-        '</select></div></div><p class="muted small" style="margin-top:0">Al guardar te daremos un enlace para mandárselo al dueño. Cuando lo acepte, el caballo pasará a su cuenta y tú seguirás en su equipo.</p></div>' +
+        '<div class="field"><label>WhatsApp del dueño <span class="opt">opcional</span></label><input name="owner_phone" type="tel" maxlength="30" placeholder="Ej. 55 1234 5678"></div>' +
+        '</div><p class="muted small" style="margin-top:0">Al guardar te daremos un enlace para invitar al dueño a TrotApp. Cuando lo acepte, el caballo pasará a su cuenta y tú seguirás en su equipo, administrando la información (el dueño puede cambiarlo).</p></div>' +
         '</fieldset>' : '') +
       inp('name', 'Nombre', { req: true, ph: 'Ej. Canela del Valle' }) +
       '<div class="grid2">' + inp('breed', 'Raza', { ph: 'Cuarto de Milla, Azteca…' }) + inp('color', 'Color', { ph: 'Alazán, tordillo…', max: 60 }) +
       '<div class="field"><label>Sexo</label><select name="sex"><option value="">Selecciona…</option>' + Object.keys(SEX).map(function (k) { return '<option value="' + k + '"' + (h.sex === k ? ' selected' : '') + '>' + SEX[k] + '</option>'; }).join('') + '</select></div>' +
       inp('birth_date', 'Fecha de nacimiento', { type: 'date' }) + '</div>' +
+      '<div class="field"><label>🏡 Rancho o pensión donde vive <span class="opt">opcional</span></label><input name="place_name" list="placeList" maxlength="80" value="' + esc(h.place_name || '') + '" placeholder="Ej. Pensión Los Encinos" autocomplete="off">' +
+      '<datalist id="placeList">' + placeNames.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist></div>' +
       '<fieldset><legend>Identificación</legend><label class="check-row" style="margin-bottom:12px"><input type="checkbox" name="is_registered"' + (h.is_registered ? ' checked' : '') + '> Tiene registro</label>' +
       '<div class="grid2">' + inp('registration_number', 'Número de registro', { max: 60 }) + inp('microchip', 'Número de microchip', { max: 40 }) + '</div>' +
       '<div class="field"><label>Señas particulares <span class="opt">opcional</span></label><textarea name="markings" maxlength="500" placeholder="Estrella en la frente, calcetín blanco en la mano izquierda…">' + esc(h.markings || '') + '</textarea></div></fieldset>' +
       '<fieldset><legend>Genealogía</legend><div class="grid2">' + inp('sire', 'Padre') + inp('dam', 'Madre') +
       inp('sire_sire', 'Abuelo paterno') + inp('sire_dam', 'Abuela paterna') + inp('dam_sire', 'Abuelo materno') + inp('dam_dam', 'Abuela materna') + '</div></fieldset>' +
       '<button class="btn block" type="submit">' + (id ? 'Guardar cambios' : 'Guardar caballo') + '</button>' +
-      (id ? '<button class="btn danger block" type="button" id="delHorse" style="margin-top:10px">Borrar caballo</button>' : '') +
+      (id && acc.isOwner ? '<button class="btn danger block" type="button" id="delHorse" style="margin-top:10px">Borrar caballo</button>' : '') +
       '</form>';
     shell({ seq: seq,  back: id ? '#/caballo/' + id : '#/caballos', title: id ? 'Editar ' + h.name : 'Nuevo caballo' }, html);
 
     var form = document.getElementById('horseForm');
     var ownerOther = document.getElementById('ownerOther');
-    if (ownerOther) form.querySelectorAll('[name=owner_mode]').forEach(function (r) {
-      r.onchange = function () {
-        var other = form.owner_mode.value === 'other';
-        ownerOther.classList.toggle('hidden', !other);
-        form.owner_name.required = other;
-      };
-    });
+    if (ownerOther) form.creator_role.onchange = function () {
+      var other = form.creator_role.value !== 'dueno';
+      ownerOther.classList.toggle('hidden', !other);
+      form.owner_name.required = other;
+    };
     form.onsubmit = async function (ev) {
       ev.preventDefault();
       var d = formData(form);
@@ -604,9 +827,9 @@
         name: d.name, breed: nul(d.breed), color: nul(d.color), sex: nul(d.sex), birth_date: nul(d.birth_date),
         is_registered: form.is_registered.checked, registration_number: nul(d.registration_number), microchip: nul(d.microchip),
         markings: nul(d.markings), sire: nul(d.sire), dam: nul(d.dam), sire_sire: nul(d.sire_sire), sire_dam: nul(d.sire_dam),
-        dam_sire: nul(d.dam_sire), dam_dam: nul(d.dam_dam)
+        dam_sire: nul(d.dam_sire), dam_dam: nul(d.dam_dam), place_name: nul(d.place_name)
       };
-      var forOther = !id && d.owner_mode === 'other';
+      var forOther = !id && d.creator_role && d.creator_role !== 'dueno';
       if (forOther) { row.owner_name = d.owner_name; row.creator_role = d.creator_role; }
       if (!id && !forOther) row.owner_name = myName();
       try {
@@ -623,7 +846,7 @@
           await q(sb.from('horses').update({ photo_path: path }).eq('id', saved.id));
         }
         if (forOther) {
-          await q(sb.from('horse_members').insert({ horse_id: saved.id, role: 'dueno', display_name: d.owner_name, transfer_ownership: true }));
+          await q(sb.from('horse_members').insert({ horse_id: saved.id, role: 'dueno', display_name: d.owner_name, phone: nul(d.owner_phone), transfer_ownership: true }));
           go('/caballo/' + saved.id + '/compartir');
           return;
         }
@@ -646,7 +869,7 @@
       } catch (e) { alert(errMsg(e)); }
     };
   }
-  function resizeImage(file, max) {
+  function resizeImage(file, max, quality) {
     return new Promise(function (resolve, reject) {
       var img = new Image();
       img.onload = function () {
@@ -654,7 +877,7 @@
         var c = document.createElement('canvas');
         c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        c.toBlob(function (b) { URL.revokeObjectURL(img.src); b ? resolve(b) : reject(new Error('No se pudo procesar la foto')); }, 'image/jpeg', 0.85);
+        c.toBlob(function (b) { URL.revokeObjectURL(img.src); b ? resolve(b) : reject(new Error('No se pudo procesar la foto')); }, 'image/jpeg', quality || 0.85);
       };
       img.onerror = function () { reject(new Error('No se pudo leer la foto')); };
       img.src = URL.createObjectURL(file);
@@ -809,8 +1032,8 @@
     var seq = routeSeq;
     loading();
     var h = await getHorse(id);
-    if (!h || h.owner_id !== uid()) { go('/caballo/' + id); return; }
-    var inv = (await q(sb.from('horse_members').select('invite_token, display_name').eq('horse_id', id).eq('transfer_ownership', true)))[0];
+    if (!h || !(await myAccess(h)).canManage) { go('/caballo/' + id); return; }
+    var inv = (await q(sb.from('horse_members').select('invite_token, display_name, phone').eq('horse_id', id).eq('transfer_ownership', true)))[0];
     if (!inv) { go('/caballo/' + id); return; }
     var link = inviteLink(inv.invite_token);
     var owner = inv.display_name || h.owner_name || 'el dueño';
@@ -818,7 +1041,7 @@
       '<div class="card" style="text-align:center;padding:26px 18px">' + '<div style="display:flex;justify-content:center;margin-bottom:12px">' + avatar(h, true) + '</div>' +
       '<h1>¡Listo! ' + esc(h.name) + ' ya está en TrotApp 🎉</h1>' +
       '<p class="muted">Ahora compártelo con <strong>' + esc(owner) + '</strong>. Cuando cree su cuenta con este enlace, el caballo pasará a su nombre y tú seguirás en su equipo como <strong>' + esc((ROLES[h.creator_role] || ROLES.caballerango).label.toLowerCase()) + '</strong>.</p>' +
-      '<a class="btn block" target="_blank" rel="noopener" href="' + esc(waOwnerLink(owner, h.name, link)) + '">📲 Enviar a ' + esc(owner) + ' por WhatsApp</a>' +
+      '<a class="btn block" target="_blank" rel="noopener" href="' + esc(waOwnerLink(owner, h.name, link, inv.phone)) + '">📲 Enviar a ' + esc(owner) + ' por WhatsApp</a>' +
       '<button class="btn ghost block" style="margin-top:10px" data-copy="' + esc(link) + '">Copiar enlace</button>' +
       (navigator.share ? '<button class="btn ghost block" style="margin-top:10px" id="nativeShare">Compartir por otra app</button>' : '') +
       '<a class="btn ghost block" style="margin-top:10px;border:0" href="#/caballo/' + id + '">Lo haré después</a>' +
@@ -829,6 +1052,133 @@
     if (ns) ns.onclick = function () {
       navigator.share({ title: 'TrotApp · ' + h.name, text: 'Registré a ' + h.name + ' en TrotApp. Entra y crea tu cuenta para que quede a tu nombre:', url: link }).catch(function () {});
     };
+  }
+
+  // ---------- Archivos ----------
+  async function uploadDoc(h, file, d) {
+    if (!file) throw new Error('Elige un archivo');
+    var ext = (file.name.split('.').pop() || '').toLowerCase().slice(0, 5);
+    var type = file.type || ({ pdf: 'application/pdf', heic: 'image/heic', heif: 'image/heif', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' })[ext] || '';
+    if (!/^image\/(jpeg|png|webp|heic|heif)$|^application\/pdf$/.test(type)) throw new Error('Solo se pueden subir fotos (JPG, PNG, HEIC) o PDF.');
+    var blob = file;
+    // Fotos muy pesadas se achican un poco (sin perder detalle para leer una radiografía)
+    if (/^image\/(jpeg|png|webp)$/.test(type) && file.size > 4 * 1048576) {
+      try { blob = await resizeImage(file, 2400, 0.9); type = 'image/jpeg'; ext = 'jpg'; } catch (e) { blob = file; }
+    }
+    if (blob.size > 15 * 1048576) throw new Error('El archivo pesa más de 15 MB. Prueba con una foto más ligera o un PDF más pequeño.');
+    var rand = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);
+    var path = h.id + '/' + rand + (ext ? '.' + ext : '');
+    var up = await sb.storage.from('horse-docs').upload(path, blob, { contentType: type });
+    if (up.error) throw up.error;
+    try {
+      await q(sb.from('horse_documents').insert({
+        horse_id: h.id, kind: d.kind || 'otro', title: d.title, notes: nul(d.notes), doc_date: d.doc_date || today(),
+        file_path: path, file_name: file.name.slice(0, 200), mime_type: type, size_bytes: blob.size, uploaded_by_name: myName()
+      }));
+    } catch (e) {
+      await sb.storage.from('horse-docs').remove([path]);
+      throw e;
+    }
+  }
+
+  // ---------- Contactos ----------
+  // Junta a cada persona (aunque trabaje con varios caballos) en un solo contacto
+  async function loadContacts() {
+    var rows = await q(sb.rpc('my_contacts'));
+    var byKey = {}, list = [];
+    rows.forEach(function (r) {
+      var key = r.user_id || ('p-' + placeKey(r.display_name) + '-' + r.role);
+      var c = byKey[key];
+      if (!c) {
+        c = byKey[key] = { key: key, user_id: r.user_id, name: r.display_name || (ROLES[r.role] || ROLES.dueno).label, role: r.role, roles: [], phone: r.phone, accepted: r.accepted, horses: [] };
+        list.push(c);
+      }
+      if (c.roles.indexOf(r.role) < 0) c.roles.push(r.role);
+      if (!c.phone && r.phone) c.phone = r.phone;
+      c.horses.push({ id: r.horse_id, name: r.horse_name, place: r.place_name, role: r.role, is_owner: r.is_owner, can_manage: r.can_manage, accepted: r.accepted });
+    });
+    return list.sort(function (a, b) { return a.name.localeCompare(b.name, 'es'); });
+  }
+  function initials(name) {
+    return esc(String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase());
+  }
+
+  async function viewContacts() {
+    var seq = routeSeq;
+    loading();
+    var contacts = await loadContacts();
+    var filter = sessionStorage.getItem('trotapp_contact_filter') || 'todos';
+    var present = [];
+    contacts.forEach(function (c) { c.roles.forEach(function (r) { if (present.indexOf(r) < 0) present.push(r); }); });
+    present.sort(function (a, b) { return Object.keys(ROLES).indexOf(a) - Object.keys(ROLES).indexOf(b); });
+    if (filter !== 'todos' && present.indexOf(filter) < 0) filter = 'todos';
+    var html = '<h1>Contactos</h1><p class="muted" style="margin-top:-4px">La gente que trabaja con tus caballos.</p>';
+    if (!contacts.length) {
+      html += '<div class="card empty"><div class="big">👥</div><p>Aún no tienes contactos. Invita a tu veterinario, herrero o caballerango desde la pestaña <b>Equipo</b> de cada caballo.</p><a class="btn" href="#/caballos">Ir a mis caballos</a></div>';
+      shell({ seq: seq, nav: 'contacts' }, html);
+      return;
+    }
+    html += '<input id="cSearch" type="search" placeholder="🔎 Buscar por nombre o caballo" style="margin-bottom:10px">';
+    if (present.length > 1) {
+      html += '<div class="htabs" style="margin-top:0">' + ['todos'].concat(present).map(function (r) {
+        return '<a href="#" data-filter="' + r + '" class="' + (filter === r ? 'on' : '') + '">' + (r === 'todos' ? 'Todos' : ROLES[r].ic + ' ' + ROLES[r].label) + '</a>';
+      }).join('') + '</div>';
+    }
+    html += '<div class="list" id="cList">' + contacts.map(function (c) {
+      var show = filter === 'todos' || c.roles.indexOf(filter) >= 0;
+      var search = placeKey(c.name + ' ' + c.horses.map(function (x) { return x.name + ' ' + (x.place || ''); }).join(' '));
+      return '<div class="card contact' + (show ? '' : ' hidden') + '" data-roles="' + c.roles.join(' ') + '" data-search="' + esc(search) + '">' +
+        '<a class="member" href="#/contacto/' + encodeURIComponent(c.key) + '" style="text-decoration:none;color:inherit">' +
+        '<div class="av initials">' + initials(c.name) + '</div><div class="info"><strong>' + esc(c.name) + '</strong>' +
+        '<div class="muted small">' + c.roles.map(function (r) { return (ROLES[r] || ROLES.dueno).ic + ' ' + esc((ROLES[r] || ROLES.dueno).label); }).join(' · ') + '</div>' +
+        '<div class="muted small">🐴 ' + esc(c.horses.map(function (x) { return x.name; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ')) + '</div></div>' +
+        (c.accepted ? '' : '<span class="tag amber">Pendiente</span>') + '</a>' +
+        (waNumber(c.phone) ? '<a class="wa-btn" target="_blank" rel="noopener" href="' + esc(waUrl(c.phone)) + '" aria-label="WhatsApp">💬</a>' : '') +
+        '</div>';
+    }).join('') + '</div>';
+    shell({ seq: seq, nav: 'contacts' }, html);
+    var cards = $app.querySelectorAll('.contact');
+    function apply() {
+      var t = placeKey(document.getElementById('cSearch').value);
+      cards.forEach(function (el) {
+        var okRole = filter === 'todos' || (' ' + el.getAttribute('data-roles') + ' ').indexOf(' ' + filter + ' ') >= 0;
+        el.classList.toggle('hidden', !(okRole && (!t || el.getAttribute('data-search').indexOf(t) >= 0)));
+      });
+    }
+    document.getElementById('cSearch').oninput = apply;
+    $app.querySelectorAll('[data-filter]').forEach(function (a) {
+      a.onclick = function (ev) {
+        ev.preventDefault();
+        filter = a.getAttribute('data-filter');
+        sessionStorage.setItem('trotapp_contact_filter', filter);
+        $app.querySelectorAll('[data-filter]').forEach(function (x) { x.classList.toggle('on', x === a); });
+        apply();
+      };
+    });
+  }
+
+  async function viewContact(key) {
+    var seq = routeSeq;
+    loading();
+    var c = (await loadContacts()).filter(function (x) { return x.key === key; })[0];
+    if (!c) { shell({ seq: seq, back: '#/contactos', title: 'Contacto' }, '<div class="card empty">Esta persona ya no trabaja con tus caballos.</div>'); return; }
+    var wa = waNumber(c.phone);
+    var places = [];
+    c.horses.forEach(function (x) { if (x.place && places.indexOf(x.place) < 0) places.push(x.place); });
+    var html = '<div class="card" style="text-align:center;padding:24px 16px"><div class="av initials big-av">' + initials(c.name) + '</div>' +
+      '<h1 style="margin:10px 0 4px">' + esc(c.name) + '</h1>' +
+      '<div class="badges" style="justify-content:center">' + c.roles.map(function (r) { var x = ROLES[r] || ROLES.dueno; return '<span class="tag green">' + x.ic + ' ' + esc(x.label) + '</span>'; }).join('') +
+      (c.accepted ? '' : '<span class="tag amber">Aún no se une a TrotApp</span>') + '</div>' +
+      (c.phone ? '<p class="muted" style="margin:10px 0 0">📱 ' + esc(c.phone) + '</p>' : '<p class="muted small" style="margin:10px 0 0">Sin teléfono registrado.</p>') +
+      (wa ? '<div class="btn-row" style="justify-content:center;margin-top:12px"><a class="btn" target="_blank" rel="noopener" href="' + esc(waUrl(c.phone)) + '">💬 WhatsApp</a><a class="btn ghost" href="tel:+' + esc(wa) + '">📞 Llamar</a></div>' : '') +
+      '</div>';
+    if (places.length) html += '<div class="section"><h2>🏡 Ranchos y pensiones</h2><div class="badges">' + places.map(function (p) { return '<a class="tag sky" href="#/rancho/' + encodeURIComponent(placeKey(p)) + '">' + esc(p) + '</a>'; }).join('') + '</div></div>';
+    html += '<div class="section"><h2>🐴 Caballos con los que trabaja</h2><div class="list">' + c.horses.map(function (x) {
+      var r = ROLES[x.role] || ROLES.dueno;
+      return '<a class="card horse-row" href="#/caballo/' + x.id + '/equipo"><div class="avatar">🐴</div><div class="info"><strong>' + esc(x.name) + '</strong>' +
+        '<div class="sub">' + (x.is_owner ? '👑 Dueño' : r.ic + ' ' + esc(r.label)) + (x.can_manage && !x.is_owner ? ' · Administra' : '') + (x.place ? ' · ' + esc(x.place) : '') + '</div></div><span class="chev">›</span></a>';
+    }).join('') + '</div></div>';
+    shell({ seq: seq, back: '#/contactos', title: c.name }, html);
   }
 
   // ---------- Vistas: invitación ----------
@@ -877,6 +1227,7 @@
     shell({ seq: seq,  nav: 'account' },
       '<h1>Tu cuenta</h1>' +
       '<form id="profileForm" class="card"><div class="field"><label>Tu nombre</label><input name="full_name" maxlength="100" value="' + esc(p.full_name || '') + '" placeholder="Así te verá tu equipo"></div>' +
+      '<div class="field"><label>WhatsApp <span class="opt">opcional, lo ve el equipo de tus caballos</span></label><input name="phone" type="tel" maxlength="30" value="' + esc(p.phone || '') + '" placeholder="Ej. 55 1234 5678"></div>' +
       '<p class="muted small">Correo: ' + esc(state.session.user.email) + '</p><button class="btn" type="submit">Guardar</button></form>' +
       '<div class="section card"><h2>Datos de ejemplo</h2><p class="muted small">Agrega 3 caballos con historial, una yegua cargada y pendientes, ideal para hacer una demostración.</p><button class="btn ghost" id="seed">Cargar ejemplo</button></div>' +
       '<div class="section card"><h2>Instalar en tu celular</h2><p class="muted small">En el navegador de tu celular abre el menú y elige <strong>“Agregar a pantalla de inicio”</strong>. TrotApp quedará como una app más.</p></div>' +
@@ -885,8 +1236,8 @@
       ev.preventDefault();
       var d = formData(ev.target);
       try {
-        state.profile = await q(sb.from('profiles').update({ full_name: nul(d.full_name) }).eq('id', uid()).select().single());
-        toast('Nombre guardado');
+        state.profile = await q(sb.from('profiles').update({ full_name: nul(d.full_name), phone: nul(d.phone) }).eq('id', uid()).select().single());
+        toast('Datos guardados');
       } catch (e) { alert(errMsg(e)); }
     };
     document.getElementById('seed').onclick = seedDemo;
@@ -952,6 +1303,9 @@
       if (parts[0] === 'caballos') return await viewHorses();
       if (parts[0] === 'registrar') return await viewPickHorse();
       if (parts[0] === 'cuenta') return viewAccount();
+      if (parts[0] === 'contactos') return await viewContacts();
+      if (parts[0] === 'contacto' && parts[1]) return await viewContact(decodeURIComponent(parts[1]));
+      if (parts[0] === 'rancho' && parts[1]) return await viewPlace(decodeURIComponent(parts[1]));
       if (parts[0] === 'invitacion' && parts[1]) return await viewInvite(parts[1]);
       if (parts[0] === 'caballo' && parts[1]) {
         var id = parts[1], tab = parts[2] || 'ficha';
@@ -960,7 +1314,7 @@
         if (tab === 'registro' && parts[3]) return await viewEventForm(id, null, parts[3]);
         if (tab === 'compartir') return await viewShareOwner(id);
         if (tab === 'registrar') return await viewPickType(id);
-        if (['ficha', 'bitacora', 'equipo', 'reproduccion'].indexOf(tab) >= 0) return await viewHorse(id, tab);
+        if (['ficha', 'bitacora', 'archivos', 'equipo', 'reproduccion'].indexOf(tab) >= 0) return await viewHorse(id, tab);
       }
       go('/');
     } catch (e) {
