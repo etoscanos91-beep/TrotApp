@@ -349,6 +349,9 @@
     shell({ seq: seq,  nav: 'home' }, html);
   }
 
+  // "Míos" = soy el dueño y no lo registré para otra persona (en ese caso creator_role guarda mi papel)
+  function isMine(h) { return h.owner_id === uid() && !h.creator_role; }
+
   // Agrupa los caballos por rancho o pensión (mismo nombre = mismo rancho)
   function groupPlaces(horses) {
     var groups = {}, order = [];
@@ -397,10 +400,12 @@
           '<span class="chev">›</span></a>';
       }).join('') + '</div>';
     } else {
-      var mine = horses.filter(function (h) { return h.owner_id === uid(); });
-      var shared = horses.filter(function (h) { return h.owner_id !== uid(); });
+      var mine = horses.filter(isMine);
+      var shared = horses.filter(function (h) { return !isMine(h); });
       if (mine.length) html += '<div class="section"><h2>Míos</h2><div class="list">' + mine.map(function (h) { return horseRow(h); }).join('') + '</div></div>';
-      if (shared.length) html += '<div class="section"><h2>Donde soy parte del equipo</h2><div class="list">' + shared.map(function (h) { return horseRow(h); }).join('') + '</div></div>';
+      if (shared.length) html += '<div class="section"><h2>Donde soy parte del equipo</h2><div class="list">' + shared.map(function (h) {
+        return horseRow(h, h.owner_id === uid() ? '<div class="sub">⏳ Esperando a que ' + esc(h.owner_name || 'el dueño') + ' acepte</div>' : '');
+      }).join('') + '</div></div>';
       if (!hasPlaces) html += '<p class="muted small" style="margin-top:16px">💡 Escribe el rancho o pensión en la ficha de cada caballo (botón Editar) y aquí podrás verlos agrupados por lugar.</p>';
     }
     shell({ seq: seq, nav: 'horses' }, html);
@@ -458,7 +463,7 @@
       '<div class="badges">' + (h.is_registered && h.registration_number ? '<span class="tag green">Reg. ' + esc(h.registration_number) + '</span>' : '') +
       (h.microchip ? '<span class="tag sky">Chip ' + esc(h.microchip) + '</span>' : '') +
       (placeKey(h.place_name) ? '<a class="tag" href="#/rancho/' + encodeURIComponent(placeKey(h.place_name)) + '">🏡 ' + esc(h.place_name) + '</a>' : '') +
-      (!isOwner ? '<span class="tag violet">Soy parte del equipo</span>' : '') + '</div></div></div>';
+      (!isOwner ? '<span class="tag violet">Soy parte del equipo</span>' : h.creator_role ? '<span class="tag amber">⏳ Esperando al dueño</span>' : '') + '</div></div></div>';
   }
 
   async function viewHorse(id, tab) {
@@ -589,8 +594,10 @@
         if (m.transfer) {
           html += '<div class="card"><div class="member"><div class="av">👑</div><div class="info"><strong>' + esc(m.display_name || 'Dueño') + '</strong>' +
             '<div class="muted small">Dueño · aún no se une</div></div><span class="tag amber">Pendiente</span></div>' +
-            (canManage && link ? '<div class="btn-row" style="margin-top:10px"><a class="btn small" target="_blank" rel="noopener" href="' + esc(waOwnerLink(m.display_name, h.name, link, m.phone)) + '">Enviar al dueño por WhatsApp</a><button class="btn small ghost" data-copy="' + esc(link) + '">Copiar enlace</button></div>' : '') +
-            '</div>';
+            '<div class="btn-row" style="margin-top:10px">' +
+            (canManage && link ? '<a class="btn small" target="_blank" rel="noopener" href="' + esc(waOwnerLink(m.display_name, h.name, link, m.phone)) + '">Enviar al dueño por WhatsApp</a><button class="btn small ghost" data-copy="' + esc(link) + '">Copiar enlace</button>' : '') +
+            (isOwner ? '<button class="btn small danger" data-cancel-transfer="' + m.id + '">Cancelar traspaso</button>' : '') +
+            '</div></div>';
           return;
         }
         var r = ROLES[m.role] || ROLES.dueno;
@@ -632,6 +639,10 @@
             (isOwner ? '<label class="check-row" style="margin-bottom:14px"><input type="checkbox" name="can_manage"> Puede administrar la información de ' + esc(h.name) + '</label>' : '') +
             '<button class="btn block ghost" type="submit">Agregar al equipo</button></form></div>';
         }
+        if (isOwner && !pendingOwner) {
+          html += '<div class="section card"><h2>👑 Traspasar a otro dueño</h2><p class="muted small">Si lo vendiste, o si en realidad el caballo es de otra persona (y tú lo cuidas, lo hierras o lo tienes en tu pensión), pásale la propiedad. Recibe toda la información y el equipo sigue igual.</p>' +
+            '<a class="btn block ghost" href="#/caballo/' + h.id + '/traspasar">Traspasar a otro dueño</a></div>';
+        }
         html += '<p class="muted small" style="margin-top:14px">🔑 <b>Administrar</b> = editar la ficha y la foto, invitar o quitar gente y borrar archivos. Solo el dueño decide quién administra y solo el dueño puede borrar el caballo.</p>';
       } else {
         html += '<p class="muted small" style="margin-top:14px">Solo el dueño o quien administra puede invitar o quitar personas del equipo.</p>';
@@ -645,6 +656,16 @@
             if (!confirm('¿Quitar a esta persona del equipo? Ya no podrá ver a ' + h.name + '.')) return;
             try { await q(sb.from('horse_members').delete().eq('id', b.getAttribute('data-remove'))); toast('Persona quitada'); viewHorse(id, 'equipo'); }
             catch (e) { alert(errMsg(e)); }
+          };
+        });
+        $app.querySelectorAll('[data-cancel-transfer]').forEach(function (b) {
+          b.onclick = async function () {
+            if (!confirm('¿Cancelar el traspaso? El enlace que mandaste dejará de funcionar y ' + h.name + ' seguirá siendo tuyo.')) return;
+            try {
+              await q(sb.from('horse_members').delete().eq('id', b.getAttribute('data-cancel-transfer')));
+              await q(sb.from('horses').update({ creator_role: null, owner_name: myName() }).eq('id', h.id));
+              toast('Traspaso cancelado'); viewHorse(id, 'equipo');
+            } catch (e) { alert(errMsg(e)); }
           };
         });
         $app.querySelectorAll('[data-leave]').forEach(function (b) {
@@ -750,7 +771,8 @@
     return html + '</div>';
   }
   function inviteLink(token) { return location.origin + '/app/#/invitacion/' + token; }
-  function waOwnerLink(name, horse, link, phone) {
+  function waOwnerLink(name, horse, link, phone, sale) {
+    if (sale) return waUrl(phone, 'Hola' + (name ? ' ' + name : '') + ', te paso a ' + horse + ' en TrotApp con todo su historial: ficha, visitas del veterinario, herrajes, vacunas, archivos y pendientes. Entra con este enlace, crea tu cuenta y quedará a tu nombre: ' + link);
     var msg = 'Hola' + (name ? ' ' + name : '') + ', registré a ' + horse + ' en TrotApp para que tengas toda su información a la mano: su ficha, visitas del veterinario, herrajes, vacunas y pendientes. Entra con este enlace, crea tu cuenta y quedará a tu nombre: ' + link;
     return waUrl(phone, msg);
   }
@@ -1027,26 +1049,70 @@
     return Math.round(n / 30) + (Math.round(n / 30) === 1 ? ' mes' : ' meses');
   }
 
+  // ---------- Vista: traspasar a otro dueño ----------
+  async function viewTransfer(id) {
+    var seq = routeSeq;
+    loading();
+    var h = await getHorse(id);
+    if (!h || h.owner_id !== uid()) { go('/caballo/' + id); return; }
+    var pending = (await q(sb.from('horse_members').select('id').eq('horse_id', id).eq('transfer_ownership', true)))[0];
+    if (pending) { go('/caballo/' + id + '/compartir'); return; }
+    var html = '<div class="hero-horse">' + avatar(h, true) + '<div><h1>Traspasar a ' + esc(h.name) + '</h1><div class="muted small">Pásale la propiedad a otra persona con todo su historial.</div></div></div>' +
+      '<form id="trForm" class="card section"><div id="err"></div>' +
+      '<div class="grid2"><div class="field"><label>Nombre del nuevo dueño</label><input name="owner_name" maxlength="100" required placeholder="Ej. Mariana Torres"></div>' +
+      '<div class="field"><label>Su WhatsApp <span class="opt">opcional</span></label><input name="phone" type="tel" maxlength="30" placeholder="Ej. 55 1234 5678"></div></div>' +
+      '<fieldset><legend>¿Y tú?</legend>' +
+      '<label class="check-row" style="margin-bottom:10px;align-items:flex-start"><input type="radio" name="keep" value="no" checked> <span>Lo vendí o ya no lo atiendo<small class="muted" style="display:block;font-weight:400">Cuando acepte, dejas de ver y administrar a ' + esc(h.name) + '.</small></span></label>' +
+      '<label class="check-row" style="margin-bottom:12px;align-items:flex-start"><input type="radio" name="keep" value="yes"> <span>Sigo con él, en su equipo<small class="muted" style="display:block;font-weight:400">Por ejemplo, si es de otra persona y tú lo cuidas o lo tienes en tu pensión. Sigues administrando (el dueño lo puede cambiar).</small></span></label>' +
+      '<div id="keepRole" class="field hidden"><label>Tu papel con ' + esc(h.name) + '</label><select name="role">' +
+      ['pension', 'caballerango', 'veterinario', 'herrero', 'hipico', 'entrenador', 'administrador'].map(function (k) { return '<option value="' + k + '">' + ROLES[k].ic + ' ' + ROLES[k].label + '</option>'; }).join('') +
+      '</select></div></fieldset>' +
+      '<p class="muted small">El equipo, la bitácora, los archivos y los pendientes se quedan igual. Hasta que el nuevo dueño acepte, tú sigues siendo el dueño y puedes cancelar el traspaso.</p>' +
+      '<button class="btn block" type="submit">Crear enlace de traspaso</button></form>';
+    shell({ seq: seq, back: '#/caballo/' + id + '/equipo', title: 'Traspasar' }, html);
+    var f = document.getElementById('trForm');
+    f.querySelectorAll('[name=keep]').forEach(function (r) {
+      r.onchange = function () { document.getElementById('keepRole').classList.toggle('hidden', f.keep.value !== 'yes'); };
+    });
+    f.onsubmit = async function (ev) {
+      ev.preventDefault();
+      var d = formData(f), keep = f.keep.value === 'yes';
+      var btn = f.querySelector('button[type=submit]');
+      btn.disabled = true;
+      try {
+        await q(sb.from('horse_members').insert({ horse_id: h.id, role: 'dueno', display_name: d.owner_name, phone: nul(d.phone), transfer_ownership: true, transfer_keep: keep }));
+        await q(sb.from('horses').update({ owner_name: d.owner_name, creator_role: keep ? d.role : null }).eq('id', h.id));
+        go('/caballo/' + h.id + '/compartir');
+      } catch (e) {
+        document.getElementById('err').innerHTML = '<div class="error">' + esc(errMsg(e)) + '</div>';
+        btn.disabled = false;
+      }
+    };
+  }
+
   // ---------- Vista: compartir con el dueño ----------
   async function viewShareOwner(id) {
     var seq = routeSeq;
     loading();
     var h = await getHorse(id);
     if (!h || !(await myAccess(h)).canManage) { go('/caballo/' + id); return; }
-    var inv = (await q(sb.from('horse_members').select('invite_token, display_name, phone').eq('horse_id', id).eq('transfer_ownership', true)))[0];
+    var inv = (await q(sb.from('horse_members').select('*').eq('horse_id', id).eq('transfer_ownership', true)))[0];
     if (!inv) { go('/caballo/' + id); return; }
     var link = inviteLink(inv.invite_token);
     var owner = inv.display_name || h.owner_name || 'el dueño';
+    var sale = inv.transfer_keep === false;
     shell({ seq: seq,  back: '#/caballo/' + id, title: 'Compartir' },
       '<div class="card" style="text-align:center;padding:26px 18px">' + '<div style="display:flex;justify-content:center;margin-bottom:12px">' + avatar(h, true) + '</div>' +
-      '<h1>¡Listo! ' + esc(h.name) + ' ya está en TrotApp 🎉</h1>' +
-      '<p class="muted">Ahora compártelo con <strong>' + esc(owner) + '</strong>. Cuando cree su cuenta con este enlace, el caballo pasará a su nombre y tú seguirás en su equipo como <strong>' + esc((ROLES[h.creator_role] || ROLES.caballerango).label.toLowerCase()) + '</strong>.</p>' +
-      '<a class="btn block" target="_blank" rel="noopener" href="' + esc(waOwnerLink(owner, h.name, link, inv.phone)) + '">📲 Enviar a ' + esc(owner) + ' por WhatsApp</a>' +
+      (sale ? '<h1>Traspaso de ' + esc(h.name) + ' listo para enviar</h1>' +
+        '<p class="muted">Manda este enlace a <strong>' + esc(owner) + '</strong>. Cuando cree su cuenta y acepte, ' + esc(h.name) + ' pasará a su nombre con todo su historial, y tú dejarás de verlo. El resto del equipo sigue igual.</p>'
+      : '<h1>¡Listo! ' + esc(h.name) + ' ya está en TrotApp 🎉</h1>' +
+        '<p class="muted">Ahora compártelo con <strong>' + esc(owner) + '</strong>. Cuando cree su cuenta con este enlace, el caballo pasará a su nombre y tú seguirás en su equipo como <strong>' + esc((ROLES[h.creator_role] || ROLES.caballerango).label.toLowerCase()) + '</strong>, administrando la información.</p>') +
+      '<a class="btn block" target="_blank" rel="noopener" href="' + esc(waOwnerLink(owner, h.name, link, inv.phone, sale)) + '">📲 Enviar a ' + esc(owner) + ' por WhatsApp</a>' +
       '<button class="btn ghost block" style="margin-top:10px" data-copy="' + esc(link) + '">Copiar enlace</button>' +
       (navigator.share ? '<button class="btn ghost block" style="margin-top:10px" id="nativeShare">Compartir por otra app</button>' : '') +
       '<a class="btn ghost block" style="margin-top:10px;border:0" href="#/caballo/' + id + '">Lo haré después</a>' +
       '</div>' +
-      '<p class="muted small" style="margin-top:14px;text-align:center">Mientras el dueño no acepte, tú administras la ficha. También encontrarás este enlace en la pestaña <a href="#/caballo/' + id + '/equipo">Equipo</a>.</p>');
+      '<p class="muted small" style="margin-top:14px;text-align:center">Mientras ' + esc(owner) + ' no acepte, tú sigues administrando la ficha. También encontrarás este enlace en la pestaña <a href="#/caballo/' + id + '/equipo">Equipo</a>.</p>');
     $app.querySelector('[data-copy]').onclick = function () { copy(link); };
     var ns = document.getElementById('nativeShare');
     if (ns) ns.onclick = function () {
@@ -1194,7 +1260,7 @@
     if (info.transfer) {
       shell({ seq: seq,  back: '#/', title: 'Invitación' },
         '<div class="card" style="text-align:center"><div style="font-size:2.6rem">👑</div><h1>' + esc(info.horse_name) + ' te espera</h1>' +
-        '<p class="muted"><strong>' + esc(info.invited_by || 'Alguien') + '</strong> registró a ' + esc(info.horse_name) + ' en TrotApp. Acepta para que quede a tu nombre: verás su ficha, las visitas del veterinario, herrajes, vacunas y pendientes.</p>' +
+        '<p class="muted"><strong>' + esc(info.invited_by || 'Alguien') + '</strong> ' + (info.transfer_keep === false ? 'te traspasa a ' + esc(info.horse_name) + ' con todo su historial' : 'registró a ' + esc(info.horse_name) + ' en TrotApp') + '. Acepta para que quede a tu nombre: verás su ficha, las visitas del veterinario, herrajes, vacunas, archivos y pendientes.</p>' +
         '<div id="err"></div><button class="btn block" id="accept">Aceptar, es mi caballo</button></div>');
       document.getElementById('accept').onclick = async function () {
         try {
@@ -1313,6 +1379,7 @@
         if (tab === 'registrar' && parts[3]) return await viewEventForm(id, parts[3]);
         if (tab === 'registro' && parts[3]) return await viewEventForm(id, null, parts[3]);
         if (tab === 'compartir') return await viewShareOwner(id);
+        if (tab === 'traspasar') return await viewTransfer(id);
         if (tab === 'registrar') return await viewPickType(id);
         if (['ficha', 'bitacora', 'archivos', 'equipo', 'reproduccion'].indexOf(tab) >= 0) return await viewHorse(id, tab);
       }
