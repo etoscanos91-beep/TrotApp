@@ -244,7 +244,7 @@
     var nav = opts.nav || '';
     var top = opts.back
       ? '<button class="back" onclick="history.length > 1 ? history.back() : (location.hash = \'' + esc(opts.back) + '\')" aria-label="Regresar">‹</button><div class="title">' + esc(opts.title || '') + '</div>'
-      : '<a class="brand" href="#/"><img src="/favicon.svg" alt="">TrotApp</a><div class="title"></div>';
+      : '<a class="brand" href="#/"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo.png" alt="TrotApp"></picture></a><div class="title"></div>';
     $app.innerHTML =
       '<header class="topbar"><div class="wrap">' + top + (opts.action || '') + '</div></header>' +
       '<main><div class="wrap">' + content + '</div></main>' +
@@ -264,8 +264,8 @@
     mode = mode || 'login';
     $app.innerHTML =
       '<div class="auth"><div class="card">' +
-      '<img class="logo" src="/favicon.svg" alt="">' +
-      '<h1>TrotApp</h1><p class="muted">La información de tu caballo, a la mano.</p>' +
+      '<picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img class="logo" src="/brand/logo.png" alt="TrotApp"></picture>' +
+      '<p class="muted">La información de tu caballo, a la mano.</p>' +
       (sessionStorage.getItem('trotapp_invite') ? '<div class="notice">Te invitaron a un equipo. Entra o crea tu cuenta para aceptar.</div>' : '') +
       '<div class="tabs"><button data-mode="login" class="' + (mode === 'login' ? 'on' : '') + '">Entrar</button><button data-mode="signup" class="' + (mode === 'signup' ? 'on' : '') + '">Crear cuenta</button></div>' +
       (message ? '<div class="notice">' + esc(message) + '</div>' : '') +
