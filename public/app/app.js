@@ -244,7 +244,7 @@
     var nav = opts.nav || '';
     var top = opts.back
       ? '<button class="back" onclick="history.length > 1 ? history.back() : (location.hash = \'' + esc(opts.back) + '\')" aria-label="Regresar">‹</button><div class="title">' + esc(opts.title || '') + '</div>'
-      : '<a class="brand" href="#/"><picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/logo.png" alt="TrotApp"></picture></a><div class="title"></div>';
+      : '<a class="brand" href="#/"><picture><source srcset="/brand/head-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/head.png" alt=""></picture>TrotApp</a><div class="title"></div>';
     $app.innerHTML =
       '<header class="topbar"><div class="wrap">' + top + (opts.action || '') + '</div></header>' +
       '<main><div class="wrap">' + content + '</div></main>' +

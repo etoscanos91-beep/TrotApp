@@ -38,8 +38,8 @@
   --ev-entreno: var(--soft);
   --ev-otro: var(--soft);
 
-  --font-title: Outfit, system-ui, sans-serif;
-  --font-body: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  --font-title: 'Playfair Display', Georgia, serif;
+  --font-body: Lato, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
   --radius: 16px;
 }
 
@@ -96,6 +96,7 @@ a { color: var(--forest); }
 .topbar .wrap { height: 58px; display: flex; align-items: center; gap: 10px; }
 .brand { display: flex; align-items: center; gap: 8px; font-family: var(--font-title); font-weight: 800; font-size: 1.2rem; color: var(--ink); text-decoration: none; }
 .brand img { height: 34px; width: auto; display: block; }
+.brand picture { display: block; }
 .back { border: 0; background: var(--soft); width: 38px; height: 38px; border-radius: 10px; font-size: 1.2rem; cursor: pointer; color: var(--ink); }
 .topbar .title { font-family: var(--font-title); font-weight: 700; font-size: 1.1rem; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
