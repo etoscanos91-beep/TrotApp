@@ -42,18 +42,18 @@
     otro: { label: 'Otro', ic: '📎' }
   };
   var TYPES = {
-    veterinaria: { label: 'Visita veterinaria', ic: '🩺', cls: 'green', bg: '#e6f6ee', next: 'Próxima revisión', title: 'Motivo de la visita', titlePh: 'Revisión general, cojera, cólico…', findings: '¿Qué encontró?', treatment: '¿Qué le hizo? / Tratamiento', quick: [7, 14, 30] },
-    herraje: { label: 'Herraje', ic: '🔨', cls: 'amber', bg: '#fff4dc', next: 'Próximo herraje', title: 'Tipo de herraje', titlePh: 'Herraje completo, recorte…', treatment: 'Observaciones', quick: [35, 42, 56], defNext: 42 },
-    vacuna: { label: 'Vacuna', ic: '💉', cls: 'sky', bg: '#e6f0fd', next: 'Próximo refuerzo', title: 'Vacuna', titlePh: 'Influenza, tétanos, encefalitis…', treatment: 'Observaciones', quick: [30, 180, 365], defNext: 180 },
-    desparasitacion: { label: 'Desparasitación', ic: '🪱', cls: 'violet', bg: '#efeafd', next: 'Próxima desparasitación', title: 'Producto', titlePh: 'Ivermectina, fenbendazol…', treatment: 'Dosis / observaciones', quick: [60, 90, 120], defNext: 90 },
-    reproduccion: { label: 'Chequeo reproductivo', ic: '🤰', cls: 'rose', bg: '#fde8ee', next: 'Próximo chequeo', title: 'Motivo', titlePh: 'Palpación, ecografía…', findings: 'Resultado', treatment: 'Indicaciones', quick: [7, 14, 30] },
-    entrenamiento: { label: 'Entrenamiento', ic: '🏇', cls: '', bg: '#f1ede4', next: 'Próxima sesión', title: 'Actividad', titlePh: 'Trabajo en pista, cabalgata…', treatment: 'Notas', quick: [1, 2, 7] },
-    otro: { label: 'Otro', ic: '📝', cls: '', bg: '#f6f9f7', next: 'Recordatorio', title: 'Título', titlePh: '¿Qué pasó?', treatment: 'Notas', quick: [7, 30] }
+    veterinaria: { label: 'Visita veterinaria', ic: '🩺', cls: 'green', bg: 'var(--ev-vet)', next: 'Próxima revisión', title: 'Motivo de la visita', titlePh: 'Revisión general, cojera, cólico…', findings: '¿Qué encontró?', treatment: '¿Qué le hizo? / Tratamiento', quick: [7, 14, 30] },
+    herraje: { label: 'Herraje', ic: '🔨', cls: 'amber', bg: 'var(--ev-herraje)', next: 'Próximo herraje', title: 'Tipo de herraje', titlePh: 'Herraje completo, recorte…', treatment: 'Observaciones', quick: [35, 42, 56], defNext: 42 },
+    vacuna: { label: 'Vacuna', ic: '💉', cls: 'sky', bg: 'var(--ev-vacuna)', next: 'Próximo refuerzo', title: 'Vacuna', titlePh: 'Influenza, tétanos, encefalitis…', treatment: 'Observaciones', quick: [30, 180, 365], defNext: 180 },
+    desparasitacion: { label: 'Desparasitación', ic: '🪱', cls: 'violet', bg: 'var(--ev-desp)', next: 'Próxima desparasitación', title: 'Producto', titlePh: 'Ivermectina, fenbendazol…', treatment: 'Dosis / observaciones', quick: [60, 90, 120], defNext: 90 },
+    reproduccion: { label: 'Chequeo reproductivo', ic: '🤰', cls: 'rose', bg: 'var(--ev-repro)', next: 'Próximo chequeo', title: 'Motivo', titlePh: 'Palpación, ecografía…', findings: 'Resultado', treatment: 'Indicaciones', quick: [7, 14, 30] },
+    entrenamiento: { label: 'Entrenamiento', ic: '🏇', cls: '', bg: 'var(--ev-entreno)', next: 'Próxima sesión', title: 'Actividad', titlePh: 'Trabajo en pista, cabalgata…', treatment: 'Notas', quick: [1, 2, 7] },
+    otro: { label: 'Otro', ic: '📝', cls: '', bg: 'var(--ev-otro)', next: 'Recordatorio', title: 'Título', titlePh: '¿Qué pasó?', treatment: 'Notas', quick: [7, 30] }
   };
   var REPRO = {
     vacia: { label: 'Vacía', cls: '' },
     en_celo: { label: 'Con actividad (celo)', cls: 'amber' },
-    servida: { label: 'Servida', cls: 'violet' },
+    servida: { label: 'Servida', cls: 'sky' },
     cargada: { label: 'Cargada', cls: 'rose' },
     parida: { label: 'Parida', cls: 'green' }
   };
@@ -190,10 +190,10 @@
       var h = byHorse[r.horse_id];
       if (!h || h.sex !== 'yegua') return;
       if ((r.status === 'vacia' || r.status === 'en_celo') && r.next_service_date) {
-        items.push({ horse: h, date: r.next_service_date, ic: '🐎', bg: '#fde8ee', label: 'Le toca caballo' });
+        items.push({ horse: h, date: r.next_service_date, ic: '🐎', bg: 'var(--ev-repro)', label: 'Le toca caballo' });
       }
       if (r.status === 'cargada' && r.service_date) {
-        items.push({ horse: h, date: addDays(r.service_date, GESTATION_DAYS), ic: '🍼', bg: '#fde8ee', label: 'Parto probable' });
+        items.push({ horse: h, date: addDays(r.service_date, GESTATION_DAYS), ic: '🍼', bg: 'var(--ev-repro)', label: 'Parto probable' });
       }
     });
     items.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
@@ -244,7 +244,7 @@
     var nav = opts.nav || '';
     var top = opts.back
       ? '<button class="back" onclick="history.length > 1 ? history.back() : (location.hash = \'' + esc(opts.back) + '\')" aria-label="Regresar">‹</button><div class="title">' + esc(opts.title || '') + '</div>'
-      : '<a class="brand" href="#/"><img src="/favicon.svg" alt="">TrotApp</a><div class="title"></div>';
+      : '<a class="brand" href="#/"><picture><source srcset="/brand/head-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/head.png" alt=""></picture>TrotApp</a><div class="title"></div>';
     $app.innerHTML =
       '<header class="topbar"><div class="wrap">' + top + (opts.action || '') + '</div></header>' +
       '<main><div class="wrap">' + content + '</div></main>' +
@@ -264,8 +264,8 @@
     mode = mode || 'login';
     $app.innerHTML =
       '<div class="auth"><div class="card">' +
-      '<img class="logo" src="/favicon.svg" alt="">' +
-      '<h1>TrotApp</h1><p class="muted">La información de tu caballo, a la mano.</p>' +
+      '<picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img class="logo" src="/brand/logo.png" alt="TrotApp"></picture>' +
+      '<p class="muted">La información de tu caballo, a la mano.</p>' +
       (sessionStorage.getItem('trotapp_invite') ? '<div class="notice">Te invitaron a un equipo. Entra o crea tu cuenta para aceptar.</div>' : '') +
       '<div class="tabs"><button data-mode="login" class="' + (mode === 'login' ? 'on' : '') + '">Entrar</button><button data-mode="signup" class="' + (mode === 'signup' ? 'on' : '') + '">Crear cuenta</button></div>' +
       (message ? '<div class="notice">' + esc(message) + '</div>' : '') +
