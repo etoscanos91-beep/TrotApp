@@ -24,3 +24,16 @@ bitácora (veterinario, herraje, vacunas, desparasitación), pendientes y contro
 - **Archivos:** recetas, radiografías y estudios por caballo, en una carpeta privada de Supabase (`horse-docs`).
 - **Contactos:** la pestaña Contactos junta a toda la gente que trabaja con tus caballos (con su WhatsApp).
 - **Ranchos:** cada caballo puede tener su rancho o pensión; en Caballos se ven agrupados por lugar.
+
+## Módulo de Eventos (en construcción)
+
+Agenda y competencias ecuestres: descubrir eventos, publicar convocatorias, inscribirse con cupos y lista de espera.
+
+- **Base de datos:** `supabase/migrations/20261215000000_eventos_mvp.sql` (todo con prefijo `ev_`, más `notifications`).
+  Solo agrega tablas nuevas; no cambia nada de caballos. Para quitarlo: `supabase/deshacer/`.
+- **Modelo flexible:** disciplina → evento → grupo (categoría) → cupo (lado). Una disciplina nueva es solo una fila en `ev_disciplines`.
+- **Cupos seguros:** la app nunca escribe inscripciones directo; usa funciones (`ev_register`, `ev_cancel`, `ev_accept_offer`…)
+  que bloquean el grupo y el cupo, así nadie se queda con el mismo último lugar. El orden de espera lo pone el reloj de la base.
+- **Organizadores:** cualquiera crea su perfil; para publicar, alguien lo aprueba en Supabase
+  (Table Editor → `ev_organizers` → `approved` = true).
+- **Pruebas:** `bash supabase/pruebas/correr_pruebas.sh` corre todo en un Postgres local (incluye 50 inscripciones simultáneas).
