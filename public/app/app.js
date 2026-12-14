@@ -2,6 +2,7 @@
  * App web (sin compilación) que usa Supabase para usuarios, datos y fotos.
  * Rutas con "#": #/ (inicio), #/caballos, #/rancho/:nombre, #/caballo/:id/:pestaña, #/contactos, #/contacto/:clave,
  *                #/cuenta, #/invitacion/:token
+ *                Eventos (en eventos.js): #/eventos, #/evento/:id … se pueden ver sin cuenta
  */
 (function () {
   'use strict';
@@ -242,19 +243,26 @@
   function shell(opts, content) {
     if (opts.seq !== undefined && opts.seq !== routeSeq) throw STALE; // ya hay otra pantalla más nueva
     var nav = opts.nav || '';
+    var logged = !!state.session;
     var top = opts.back
       ? '<button class="back" onclick="history.length > 1 ? history.back() : (location.hash = \'' + esc(opts.back) + '\')" aria-label="Regresar">‹</button><div class="title">' + esc(opts.title || '') + '</div>'
       : '<a class="brand" href="#/"><picture><source srcset="/brand/head-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/head.png" alt=""></picture>TrotApp</a><div class="title"></div>';
     $app.innerHTML =
       '<header class="topbar"><div class="wrap">' + top + (opts.action || '') + '</div></header>' +
       '<main><div class="wrap">' + content + '</div></main>' +
-      '<nav class="bottom"><div class="wrap">' +
-      '<a href="#/" class="' + (nav === 'home' ? 'on' : '') + '"><span>🏠</span>Inicio</a>' +
-      '<a href="#/caballos" class="' + (nav === 'horses' ? 'on' : '') + '"><span>🐴</span>Caballos</a>' +
-      '<a href="#/registrar" class="plus"><span>+</span>Registrar</a>' +
-      '<a href="#/contactos" class="' + (nav === 'contacts' ? 'on' : '') + '"><span>👥</span>Contactos</a>' +
-      '<a href="#/cuenta" class="' + (nav === 'account' ? 'on' : '') + '"><span>👤</span>Cuenta</a>' +
-      '</div></nav>';
+      (logged
+        ? '<nav class="bottom"><div class="wrap">' +
+          '<a href="#/" class="' + (nav === 'home' ? 'on' : '') + '"><span>🏠</span>Inicio</a>' +
+          '<a href="#/caballos" class="' + (nav === 'horses' ? 'on' : '') + '"><span>🐴</span>Caballos</a>' +
+          '<a href="#/registrar" class="plus"><span>+</span>Registrar</a>' +
+          '<a href="#/eventos" class="' + (nav === 'events' ? 'on' : '') + '"><span>🏆</span>Eventos</a>' +
+          '<a href="#/cuenta" class="' + (nav === 'account' ? 'on' : '') + '"><span>👤</span>Cuenta</a>' +
+          '</div></nav>'
+        // Sin cuenta solo se pueden ver los eventos
+        : '<nav class="bottom guest"><div class="wrap">' +
+          '<a href="#/eventos" class="' + (nav === 'events' ? 'on' : '') + '"><span>🏆</span>Eventos</a>' +
+          '<a href="#/entrar"><span>👤</span>Entrar</a>' +
+          '</div></nav>');
     window.scrollTo(0, 0);
   }
   function loading() { $app.innerHTML = '<div class="loading">Cargando… 🐴</div>'; }
@@ -276,7 +284,7 @@
       '<div class="field"><label>Contraseña</label><input name="password" type="password" required minlength="6" autocomplete="' + (mode === 'signup' ? 'new-password' : 'current-password') + '" placeholder="Mínimo 6 caracteres"></div>' +
       '<button class="btn block" type="submit">' + (mode === 'signup' ? 'Crear cuenta' : 'Entrar') + '</button>' +
       '</form>' +
-      '<p class="small muted" style="margin-top:16px;text-align:center"><a href="/">← Volver a la página de TrotApp</a></p>' +
+      '<p class="small muted" style="margin-top:16px;text-align:center"><a href="#/eventos">🏆 Ver eventos sin cuenta</a> · <a href="/">Página de TrotApp</a></p>' +
       '</div></div>';
     $app.querySelectorAll('[data-mode]').forEach(function (b) {
       b.onclick = function () { viewAuth(b.getAttribute('data-mode')); };
@@ -316,7 +324,8 @@
     var data = await Promise.all([loadHorses(), loadEvents(null, 400), loadRepro()]);
     var horses = data[0], events = data[1], repros = data[2];
     var name = (state.profile && state.profile.full_name || '').split(' ')[0];
-    var html = '<h1>Hola' + (name ? ', ' + esc(name) : '') + ' 👋</h1>';
+    var html = '<h1>Hola' + (name ? ', ' + esc(name) : '') + ' 👋</h1>' +
+      '<div class="quick"><a href="#/contactos">👥 Contactos</a><a href="#/eventos">🏆 Eventos</a></div>';
 
     if (!horses.length) {
       html += '<div class="card empty"><div class="big">🐴</div><h2>Aún no tienes caballos</h2>' +
@@ -1305,6 +1314,7 @@
       '<form id="profileForm" class="card"><div class="field"><label>Tu nombre</label><input name="full_name" maxlength="100" value="' + esc(p.full_name || '') + '" placeholder="Así te verá tu equipo"></div>' +
       '<div class="field"><label>WhatsApp <span class="opt">opcional, lo ve el equipo de tus caballos</span></label><input name="phone" type="tel" maxlength="30" value="' + esc(p.phone || '') + '" placeholder="Ej. 55 1234 5678"></div>' +
       '<p class="muted small">Correo: ' + esc(state.session.user.email) + '</p><button class="btn" type="submit">Guardar</button></form>' +
+      '<a class="section card horse-row" href="#/contactos"><div class="avatar place">👥</div><div class="info"><strong>Contactos</strong><div class="sub">La gente que trabaja con tus caballos</div></div><span class="chev">›</span></a>' +
       '<div class="section card"><h2>Datos de ejemplo</h2><p class="muted small">Agrega 3 caballos con historial, una yegua cargada y pendientes, ideal para hacer una demostración.</p><button class="btn ghost" id="seed">Cargar ejemplo</button></div>' +
       '<div class="section card"><h2>Instalar en tu celular</h2><p class="muted small">En el navegador de tu celular abre el menú y elige <strong>“Agregar a pantalla de inicio”</strong>. TrotApp quedará como una app más.</p></div>' +
       '<div class="section btn-row"><button class="btn danger" id="logout">Cerrar sesión</button><a class="btn ghost" href="/">Página de TrotApp</a></div>');
@@ -1368,6 +1378,16 @@
     if (parts[0] === 'invitacion' && parts[1] && !state.session) {
       sessionStorage.setItem('trotapp_invite', parts[1]);
     }
+    // Eventos: se pueden ver sin cuenta (la lógica vive en eventos.js)
+    if (window.TrotEventos && window.TrotEventos.handles(parts)) {
+      try { return await window.TrotEventos.route(parts); }
+      catch (e) { return showRouteError(e, seq); }
+    }
+    if (parts[0] === 'entrar') {
+      // Después de entrar, regresar a donde estaba (por ejemplo, la ficha de un evento)
+      if (state.session) { var back = sessionStorage.getItem('trotapp_back') || '/'; sessionStorage.removeItem('trotapp_back'); go(back); return; }
+      viewAuth(); return;
+    }
     if (!state.session) { viewAuth(); return; }
 
     var pending = sessionStorage.getItem('trotapp_invite');
@@ -1395,10 +1415,13 @@
       }
       go('/');
     } catch (e) {
-      if (e === STALE || seq !== routeSeq) return;
-      console.error(e);
-      shell({ seq: seq,  back: '#/', title: 'Error' }, '<div class="card empty"><div class="big">⚠️</div><p>' + esc(errMsg(e)) + '</p><button class="btn" onclick="location.reload()">Reintentar</button></div>');
+      showRouteError(e, seq);
     }
+  }
+  function showRouteError(e, seq) {
+    if (e === STALE || seq !== routeSeq) return;
+    console.error(e);
+    shell({ seq: seq,  back: '#/', title: 'Error' }, '<div class="card empty"><div class="big">⚠️</div><p>' + esc(errMsg(e)) + '</p><button class="btn" onclick="location.reload()">Reintentar</button></div>');
   }
 
   async function loadProfile() {
@@ -1406,6 +1429,16 @@
     try { state.profile = await q(sb.from('profiles').select('*').eq('id', uid()).maybeSingle()); }
     catch (e) { state.profile = null; }
   }
+
+  // Herramientas compartidas con otros módulos (eventos.js) para no duplicar código
+  window.Trot = {
+    sb: sb, state: state, STALE: STALE, MONTHS: MONTHS, ROLES: ROLES,
+    seq: function () { return routeSeq; },
+    esc: esc, q: q, fmt: fmt, fmtShort: fmtShort, parse: parse, toStr: toStr, today: today, addDays: addDays, diffDays: diffDays,
+    toast: toast, errMsg: errMsg, go: go, formData: formData, nul: nul, uid: uid, myName: myName,
+    waNumber: waNumber, waUrl: waUrl, placeKey: placeKey, fmtSize: fmtSize, initials: initials,
+    shell: shell, loading: loading, viewAuth: viewAuth, loadHorses: loadHorses
+  };
 
   window.addEventListener('unhandledrejection', function (ev) { if (ev.reason === STALE) ev.preventDefault(); });
   window.addEventListener('hashchange', route);
