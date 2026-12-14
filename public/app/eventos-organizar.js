@@ -185,7 +185,7 @@
       '<div id="mapPick" class="map-pick"></div>' +
       '<div class="btn-row" style="flex-wrap:nowrap;margin-top:8px"><input name="coords" id="coordsIn" value="' + t.esc(coords) + '" placeholder="Se llena solo al marcar el mapa" aria-label="Coordenadas">' +
       '<button type="button" class="btn ghost small" id="hereBtn" style="flex:none">📍 Estoy aquí</button></div>' +
-      '<p class="muted small" style="margin:6px 0 0">También puedes pegar aquí las coordenadas o el enlace largo de Google Maps.</p></div>' +
+      '<p class="muted small" style="margin:6px 0 0">Si el lugar no aparece en el buscador, búscalo en Google Maps y pega aquí el enlace o las coordenadas.</p></div>' +
       '<div class="field"><label>Lugar <span class="opt">opcional</span></label><input name="venue_name" maxlength="120" value="' + t.esc(e.venue_name || '') + '" placeholder="Ej. Lienzo charro El Pitayo"></div>' +
       '<div class="field"><label>Dirección <span class="opt">opcional</span></label><input name="address" maxlength="300" value="' + t.esc(e.address || '') + '"></div>' +
       '<div class="grid2"><div class="field"><label>Ciudad</label><input name="city" required minlength="2" maxlength="80" value="' + t.esc(e.city || o.city || '') + '"></div>' +
@@ -214,6 +214,8 @@
     var coordsIn = document.getElementById('coordsIn'), evForm = document.getElementById('evForm');
     var picker = window.TrotMapa ? window.TrotMapa.picker(document.getElementById('mapPick'), {
       lat: e.lat, lng: e.lng,
+      // En el buscador solo tomamos enlaces de Google Maps o coordenadas con decimales (no "Rancho 5, 3")
+      parse: function (v) { return /google\.|goo\.gl|^\s*-?\d+\.\d+\s*,\s*-?\d+\.\d+\s*$/i.test(v) ? parseCoords(v) : null; },
       onPick: function (lat, lng, info) {
         coordsIn.value = lat + ', ' + lng;
         if (!info) return;
@@ -229,6 +231,9 @@
     coordsIn.onchange = function () {
       var c = parseCoords(coordsIn.value);
       if (c) { coordsIn.value = c.lat + ', ' + c.lng; if (picker) picker.setPoint(c.lat, c.lng); }
+      else if (window.TrotMapa && window.TrotMapa.isShortLink(coordsIn.value)) {
+        t.toast('Ese enlace corto no trae la ubicación. Ábrelo y copia la dirección completa del navegador.');
+      }
     };
     document.getElementById('hereBtn').onclick = function () {
       if (!navigator.geolocation) { t.toast('Tu navegador no permite saber tu ubicación'); return; }

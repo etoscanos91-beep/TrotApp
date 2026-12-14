@@ -3,7 +3,8 @@
  * Mapa de OpenStreetMap (Leaflet) con buscador y un pin que se puede mover.
  * Gratis y sin llaves. Leaflet se carga solo cuando se abre un mapa.
  *
- *   TrotMapa.picker(elemento, { lat, lng, onPick: function (lat, lng, lugar) {} })
+ *   TrotMapa.picker(elemento, { lat, lng, parse, onPick: function (lat, lng, lugar) {} })
+ *     parse(texto) → { lat, lng } | null  (para aceptar coordenadas o enlaces pegados en el buscador)
  *     → { setPoint(lat, lng), destroy() }
  *   "lugar" solo viene cuando se eligió un resultado del buscador:
  *     { name, address, city, state }
@@ -34,6 +35,8 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
   }
   function round6(n) { return Math.round(n * 1e6) / 1e6; }
+  // Enlaces cortos de Google Maps (maps.app.goo.gl, goo.gl/maps): no traen coordenadas
+  function isShortLink(v) { return /(maps\.app\.goo\.gl|goo\.gl\/maps)\//i.test(String(v || '')); }
 
   // Buscador gratuito de OpenStreetMap (Nominatim). Solo se llama al presionar "Buscar".
   function search(text) {
@@ -60,7 +63,7 @@
     opts = opts || {};
     var map = null, marker = null, destroyed = false;
     el.innerHTML =
-      '<div class="map-search"><input type="search" placeholder="Busca el lugar, ej. Lienzo charro León" aria-label="Buscar lugar">' +
+      '<div class="map-search"><input type="search" placeholder="Nombre del lugar, o pega un enlace de Google Maps" aria-label="Buscar lugar">' +
       '<button type="button" class="btn small">Buscar</button></div>' +
       '<div class="map-results hidden"></div>' +
       '<div class="map-box"><div class="map-msg muted small">Cargando mapa…</div></div>' +
@@ -95,20 +98,42 @@
       setTimeout(function () { if (map) map.invalidateSize(); }, 50);
     }).catch(function (er) { box.innerHTML = '<div class="map-msg error">' + esc(er.message) + '</div>'; });
 
+    function googleHelp(text) {
+      var url = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(text);
+      return '<div class="map-google small">¿No aparece? Búscalo en Google Maps: ' +
+        '<a class="btn ghost small" target="_blank" rel="noopener" href="' + esc(url) + '">Abrir Google Maps ↗</a>' +
+        '<ol><li>Toca el lugar correcto para que se marque.</li>' +
+        '<li>En la computadora, copia la dirección completa de la barra de arriba del navegador. En el celular, deja presionado el punto exacto y copia los números que aparecen (ej. 20.835, -103.508).</li>' +
+        '<li>Pégalo aquí en el buscador y presiona Buscar.</li></ol></div>';
+    }
     function doSearch() {
       var text = input.value.trim();
       if (text.length < 3) { input.focus(); return; }
+      // ¿Pegaron coordenadas o un enlace de Google Maps?
+      var c = opts.parse ? opts.parse(text) : null;
+      if (c) {
+        results.classList.add('hidden');
+        place(c.lat, c.lng, 16);
+        pick(c.lat, c.lng);
+        return;
+      }
+      if (isShortLink(text)) {
+        results.classList.remove('hidden');
+        results.innerHTML = '<div class="error small">Ese es un enlace corto de Google Maps y no trae la ubicación adentro. ' +
+          'Ábrelo, y cuando cargue copia la dirección completa del navegador, o deja presionado el lugar y copia los números que aparecen.</div>';
+        return;
+      }
       btn.disabled = true; btn.textContent = 'Buscando…';
       results.classList.remove('hidden');
       results.innerHTML = '<div class="muted small">Buscando…</div>';
       search(text).then(function (list) {
         if (!list.length) {
-          results.innerHTML = '<div class="muted small">No encontramos ese lugar. Prueba con la ciudad, ej. "Lienzo charro, Tepatitlán", o toca el mapa directamente.</div>';
+          results.innerHTML = '<div class="muted small">No encontramos ese lugar en este mapa. Los ranchos y lugares pequeños a veces no aparecen.</div>' + googleHelp(text);
           return;
         }
         results.innerHTML = list.map(function (x, i) {
           return '<button type="button" data-i="' + i + '"><strong>' + esc(x.name || x.label.split(',')[0]) + '</strong><span class="muted small">' + esc(x.label) + '</span></button>';
-        }).join('');
+        }).join('') + googleHelp(text);
         results.querySelectorAll('button').forEach(function (b) {
           b.onclick = function () {
             var x = list[Number(b.getAttribute('data-i'))];
@@ -118,7 +143,7 @@
           };
         });
       }).catch(function (er) {
-        results.innerHTML = '<div class="error small">' + esc(er.message || 'No se pudo buscar') + '</div>';
+        results.innerHTML = '<div class="error small">' + esc(er.message || 'No se pudo buscar') + '</div>' + googleHelp(text);
       }).then(function () { btn.disabled = false; btn.textContent = 'Buscar'; });
     }
     btn.onclick = doSearch;
@@ -130,5 +155,5 @@
     };
   }
 
-  window.TrotMapa = { picker: picker, load: loadLeaflet };
+  window.TrotMapa = { picker: picker, load: loadLeaflet, isShortLink: isShortLink };
 })();
