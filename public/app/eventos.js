@@ -1,5 +1,5 @@
 /* TrotApp · Módulo de EVENTOS
- * Rutas: #/eventos (descubrir) · #/evento/:id (ficha)
+ * Rutas: #/eventos (descubrir) · #/evento/:id (ficha) · #/organizar… (panel del organizador, en eventos-organizar.js)
  * Se pueden ver sin cuenta. Usa las herramientas de app.js a través de window.Trot.
  * Datos: tablas ev_* en Supabase (ver supabase/migrations/20261215000000_eventos_mvp.sql)
  */
@@ -51,6 +51,7 @@
   // ¿Cómo están las inscripciones de un evento? → { text, cls }
   function regState(e) {
     var now = Date.now();
+    if (e.status === 'borrador') return { text: 'Borrador · solo tú lo ves', cls: 'gray' };
     if (e.status === 'cancelado') return { text: 'Cancelado', cls: 'red' };
     if (e.status === 'finalizado' || e.end_date < T().today()) return { text: 'Finalizado', cls: 'gray' };
     if (e.status === 'pausado') return { text: 'Inscripciones pausadas', cls: 'amber' };
@@ -172,7 +173,8 @@
     var discById = {};
     discs.forEach(function (d) { discById[d.id] = d; });
 
-    var html = '<div class="section-head" style="margin-bottom:4px"><h1 style="margin:0">Eventos</h1></div>' +
+    var html = '<div class="section-head" style="margin-bottom:4px"><h1 style="margin:0">Eventos</h1>' +
+      '<a class="btn small ghost" href="#/organizar">📣 Organizar</a></div>' +
       '<p class="muted" style="margin:0 0 12px">Lazadas, barriles, charreadas y más, cerca de ti.</p>' +
       '<input id="evSearch" type="search" placeholder="🔎 Buscar por nombre, ciudad u organizador" value="' + t.esc(filters.text) + '">' +
       '<div class="htabs ev-chips" id="evDisc">' +
@@ -288,7 +290,7 @@
     try { await t.sb.rpc('ev_expire_offers', { p_event: id }); } catch (e) { /* no es grave */ }
     var data = await Promise.all([
       loadDisciplines(),
-      t.q(t.sb.from('ev_events').select('*, ev_organizers(name, city, state, phone, email, logo_path), ev_categories(*, ev_slots(*))').eq('id', id).maybeSingle()),
+      t.q(t.sb.from('ev_events').select('*, ev_organizers(user_id, name, city, state, phone, email, logo_path), ev_categories(*, ev_slots(*))').eq('id', id).maybeSingle()),
       t.q(t.sb.rpc('ev_slot_counts', { p_event: id })),
       t.q(t.sb.rpc('ev_public_entries', { p_event: id }))
     ]);
@@ -384,6 +386,9 @@
       (e.contact_email ? '<p class="small" style="margin:10px 0 0">✉️ <a href="mailto:' + t.esc(e.contact_email) + '">' + t.esc(e.contact_email) + '</a></p>' : '') +
       '</div>';
 
+    if (org.user_id && org.user_id === t.uid()) {
+      html = '<div class="notice ev-owner">Eres el organizador de este evento. <a href="#/organizar/' + e.id + '">Administrar →</a></div>' + html;
+    }
     t.shell({ seq: seq, back: backToEvents(), title: e.title, nav: 'events' }, html);
 
     // En el celular, usar el menú de compartir del teléfono si existe
@@ -408,11 +413,18 @@
   // ---------- Enrutador del módulo ----------
   window.TrotEventos = {
     handles: function (parts) {
-      return parts[0] === 'eventos' || (parts[0] === 'evento' && !!parts[1]);
+      return parts[0] === 'eventos' || (parts[0] === 'evento' && !!parts[1]) || parts[0] === 'organizar';
     },
     route: async function (parts) {
       if (parts[0] === 'eventos') return viewDiscover();
       if (parts[0] === 'evento') return viewEvent(parts[1]);
-    }
+      if (parts[0] === 'organizar') {
+        // El panel del organizador necesita cuenta: después de entrar regresa aquí
+        if (!T().state.session) { sessionStorage.setItem('trotapp_back', '/' + parts.join('/')); T().go('/entrar'); return; }
+        return window.TrotOrganizar.route(parts.slice(1));
+      }
+    },
+    // Herramientas para eventos-organizar.js
+    util: { mediaUrl: mediaUrl, dateRange: dateRange, fmtDateTime: fmtDateTime, money: money, regState: regState, loadDisciplines: loadDisciplines, MEDIA_BUCKET: MEDIA_BUCKET, TZ: TZ }
   };
 })();

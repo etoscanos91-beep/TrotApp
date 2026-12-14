@@ -118,6 +118,7 @@
     if (/Password should be at least/i.test(m)) return 'La contraseña debe tener al menos 6 caracteres.';
     if (/rate limit/i.test(m)) return 'Demasiados intentos. Espera un momento e inténtalo de nuevo.';
     if (/Failed to fetch|NetworkError/i.test(m)) return 'Sin conexión. Revisa tu internet e inténtalo de nuevo.';
+    if (/ev_entries.*foreign key|foreign key.*ev_entries/i.test(m)) return 'Ya hay personas inscritas aquí, por eso no se puede borrar.';
     return m;
   }
   function go(path) { location.hash = '#' + path; }
@@ -1437,7 +1438,7 @@
     esc: esc, q: q, fmt: fmt, fmtShort: fmtShort, parse: parse, toStr: toStr, today: today, addDays: addDays, diffDays: diffDays,
     toast: toast, errMsg: errMsg, go: go, formData: formData, nul: nul, uid: uid, myName: myName,
     waNumber: waNumber, waUrl: waUrl, placeKey: placeKey, fmtSize: fmtSize, initials: initials,
-    shell: shell, loading: loading, viewAuth: viewAuth, loadHorses: loadHorses
+    shell: shell, loading: loading, viewAuth: viewAuth, loadHorses: loadHorses, resizeImage: resizeImage
   };
 
   window.addEventListener('unhandledrejection', function (ev) { if (ev.reason === STALE) ev.preventDefault(); });
