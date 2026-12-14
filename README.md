@@ -34,6 +34,7 @@ Agenda y competencias ecuestres: descubrir eventos, publicar convocatorias, insc
 - **Modelo flexible:** disciplina → evento → grupo (categoría) → cupo (lado). Una disciplina nueva es solo una fila en `ev_disciplines`.
 - **Cupos seguros:** la app nunca escribe inscripciones directo; usa funciones (`ev_register`, `ev_cancel`, `ev_accept_offer`…)
   que bloquean el grupo y el cupo, así nadie se queda con el mismo último lugar. El orden de espera lo pone el reloj de la base.
-- **Organizadores:** cualquiera crea su perfil; para publicar, alguien lo aprueba en Supabase
-  (Table Editor → `ev_organizers` → `approved` = true).
+- **Organizadores:** cualquiera crea su perfil y publica de inmediato. Para bloquear a alguien:
+  Table Editor → `ev_organizers` → `approved` = false. Para volver a pedir aprobación a los nuevos,
+  corre `supabase/deshacer/20261216000000_eventos_organizadores_libres_deshacer.sql`.
 - **Pruebas:** `bash supabase/pruebas/correr_pruebas.sh` corre todo en un Postgres local (incluye 50 inscripciones simultáneas).

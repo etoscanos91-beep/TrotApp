@@ -36,9 +36,11 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
   function fromLocalInput(v) { return v ? new Date(v).toISOString() : null; }
-  // "21.1234, -101.6789" (copiado de Google Maps) → { lat, lng }
+  // "21.1234, -101.6789" o un enlace de Google Maps (…@21.1234,-101.6789,15z / …!3d21.1!4d-101.6) → { lat, lng }
   function parseCoords(v) {
-    var m = String(v || '').match(/(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/);
+    v = String(v || '');
+    var g = v.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+    var m = g || v.match(/(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/);
     if (!m) return null;
     var lat = Number(m[1]), lng = Number(m[2]);
     if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
@@ -74,6 +76,16 @@
       '<div class="field"><label>Correo de contacto <span class="opt">opcional</span></label><input name="email" type="email" maxlength="254" value="' + t.esc(o.email || '') + '"></div></div>' +
       '<p class="muted small">Esta información es pública: la verá cualquiera que consulte tus eventos.</p>' +
       '<button class="btn" type="submit">' + (first ? 'Enviar solicitud' : 'Guardar') + '</button></form>';
+  }
+  // Nombre de estado del buscador ("Michoacán de Ocampo", "México") → el de nuestra lista
+  function matchState(name) {
+    if (!name) return null;
+    var norm = function (x) { return x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+    var n = norm(name);
+    if (n === 'mexico' || n === 'estado de mexico') return 'Estado de México';
+    if (n.indexOf('ciudad de mexico') === 0) return 'Ciudad de México';
+    var hit = MX_STATES.filter(function (s) { return n.indexOf(norm(s)) === 0; }).sort(function (a, b) { return b.length - a.length; })[0];
+    return hit || null;
   }
   function stateSelect(name, value) {
     var t = T();
@@ -113,7 +125,7 @@
       t.shell({ seq: seq, back: '#/eventos', title: 'Organizar eventos', nav: 'events' },
         '<h1>Organiza tus eventos en TrotApp</h1>' +
         '<p class="muted">Publica convocatorias, configura grupos y cupos, y recibe inscripciones con lista de espera automática. ' +
-        'Primero crea tu perfil de organizador; lo revisamos para evitar eventos falsos y te avisamos cuando esté aprobado. Mientras tanto ya puedes preparar tus eventos.</p>' +
+        'Primero crea tu perfil de organizador. En cuanto lo guardes podrás publicar tus eventos.</p>' +
         organizerForm(null, true));
       bindOrganizerForm(null);
       return;
@@ -121,10 +133,10 @@
     var events = await t.q(t.sb.from('ev_events').select('id, title, status, start_date, end_date, city, state, poster_path, discipline_id')
       .eq('organizer_id', o.id).order('start_date', { ascending: false }));
     var html = '<div class="section-head"><h1 style="margin:0">Mis eventos</h1><a class="btn small" href="#/organizar/nuevo">+ Crear evento</a></div>' +
-      (o.approved ? '' : '<div class="notice warn">⏳ Tu perfil de organizador está en revisión. Puedes preparar tus eventos; podrás publicarlos en cuanto esté aprobado.</div>') +
+      (o.approved ? '' : '<div class="notice warn">🚫 Tu perfil de organizador está suspendido, por eso no puedes publicar eventos. Si crees que es un error, escríbenos.</div>') +
       '<a class="card horse-row" href="#/organizar/perfil" style="margin-bottom:14px"><div class="av initials">' + t.initials(o.name) + '</div>' +
       '<div class="info"><strong>' + t.esc(o.name) + '</strong><div class="sub">' + t.esc([o.city, o.state].filter(Boolean).join(', ') || 'Editar perfil') + '</div></div>' +
-      '<span class="tag ' + (o.approved ? 'green' : 'amber') + '">' + (o.approved ? 'Aprobado' : 'En revisión') + '</span></a>';
+      (o.approved ? '<span class="chev">›</span>' : '<span class="tag red">Suspendido</span>') + '</a>';
     if (!events.length) {
       html += '<div class="card empty"><div class="big">📣</div><p>Aún no tienes eventos.</p><a class="btn" href="#/organizar/nuevo">Crear mi primer evento</a></div>';
     } else {
@@ -169,15 +181,16 @@
       '<div class="field"><label>Fecha límite de inscripción <span class="opt">opcional, aplica a todos los grupos</span></label><input type="datetime-local" name="registration_closes_at" value="' + t.esc(toLocalInput(e.registration_closes_at)) + '"></div>' +
       '</fieldset>' +
       '<fieldset><legend>Ubicación</legend>' +
+      '<div class="field"><label>Busca el lugar en el mapa <span class="opt">llena ciudad y estado por ti</span></label>' +
+      '<div id="mapPick" class="map-pick"></div>' +
+      '<div class="btn-row" style="flex-wrap:nowrap;margin-top:8px"><input name="coords" id="coordsIn" value="' + t.esc(coords) + '" placeholder="Se llena solo al marcar el mapa" aria-label="Coordenadas">' +
+      '<button type="button" class="btn ghost small" id="hereBtn" style="flex:none">📍 Estoy aquí</button></div>' +
+      '<p class="muted small" style="margin:6px 0 0">También puedes pegar aquí las coordenadas o el enlace largo de Google Maps.</p></div>' +
       '<div class="field"><label>Lugar <span class="opt">opcional</span></label><input name="venue_name" maxlength="120" value="' + t.esc(e.venue_name || '') + '" placeholder="Ej. Lienzo charro El Pitayo"></div>' +
       '<div class="field"><label>Dirección <span class="opt">opcional</span></label><input name="address" maxlength="300" value="' + t.esc(e.address || '') + '"></div>' +
       '<div class="grid2"><div class="field"><label>Ciudad</label><input name="city" required minlength="2" maxlength="80" value="' + t.esc(e.city || o.city || '') + '"></div>' +
       '<div class="field"><label>Estado</label>' + stateSelect('state', e.state || o.state).replace('<select ', '<select required ') + '</div></div>' +
       '<div class="field"><label>Zona o región <span class="opt">opcional</span></label><input name="region" maxlength="60" value="' + t.esc(e.region || '') + '" placeholder="Ej. Bajío, Altos de Jalisco"></div>' +
-      '<div class="field"><label>Coordenadas <span class="opt">para "Cómo llegar" y "Cerca de mí"</span></label>' +
-      '<div class="btn-row" style="flex-wrap:nowrap"><input name="coords" id="coordsIn" value="' + t.esc(coords) + '" placeholder="Ej. 21.1234, -101.6789">' +
-      '<button type="button" class="btn ghost small" id="hereBtn" style="flex:none">📍 Estoy aquí</button></div>' +
-      '<p class="muted small" style="margin:6px 0 0">En Google Maps deja presionado el lugar, copia los números que aparecen arriba y pégalos aquí.</p></div>' +
       '</fieldset>' +
       '<fieldset><legend>Contacto y requisitos</legend>' +
       '<div class="grid2"><div class="field"><label>Persona de contacto <span class="opt">opcional</span></label><input name="contact_name" maxlength="100" value="' + t.esc(e.contact_name || '') + '"></div>' +
@@ -198,10 +211,31 @@
       var f = posterIn.files[0], img = document.getElementById('posterPrev');
       if (f) { img.src = URL.createObjectURL(f); img.classList.remove('hidden'); }
     };
+    var coordsIn = document.getElementById('coordsIn'), evForm = document.getElementById('evForm');
+    var picker = window.TrotMapa ? window.TrotMapa.picker(document.getElementById('mapPick'), {
+      lat: e.lat, lng: e.lng,
+      onPick: function (lat, lng, info) {
+        coordsIn.value = lat + ', ' + lng;
+        if (!info) return;
+        // Ciudad y estado salen del lugar elegido; nombre y dirección solo si están vacíos
+        var f = evForm.elements;
+        if (!f.venue_name.value.trim() && info.name) f.venue_name.value = info.name.slice(0, 120);
+        if (!f.address.value.trim() && info.address) f.address.value = info.address.slice(0, 300);
+        if (info.city) f.city.value = info.city.slice(0, 80);
+        var st = matchState(info.state);
+        if (st) f.state.value = st;
+      }
+    }) : null;
+    coordsIn.onchange = function () {
+      var c = parseCoords(coordsIn.value);
+      if (c) { coordsIn.value = c.lat + ', ' + c.lng; if (picker) picker.setPoint(c.lat, c.lng); }
+    };
     document.getElementById('hereBtn').onclick = function () {
       if (!navigator.geolocation) { t.toast('Tu navegador no permite saber tu ubicación'); return; }
       navigator.geolocation.getCurrentPosition(function (p) {
-        document.getElementById('coordsIn').value = p.coords.latitude.toFixed(6) + ', ' + p.coords.longitude.toFixed(6);
+        var lat = Math.round(p.coords.latitude * 1e6) / 1e6, lng = Math.round(p.coords.longitude * 1e6) / 1e6;
+        coordsIn.value = lat + ', ' + lng;
+        if (picker) picker.setPoint(lat, lng);
       }, function () { t.toast('No pudimos saber tu ubicación'); }, { enableHighAccuracy: true, timeout: 15000 });
     };
 
@@ -293,7 +327,7 @@
       '<h1 style="margin:4px 0">' + t.esc(e.title) + '</h1>' +
       '<div class="muted">' + t.esc(U().dateRange(e.start_date, e.end_date) + ' · ' + e.city + ', ' + e.state) + '</div>' +
       '<div class="badges"><span class="tag ' + s.cls + '">' + s.label + '</span></div>' +
-      (e.status === 'borrador' && !o.approved ? '<div class="notice warn" style="margin-top:12px">⏳ Podrás publicar cuando tu perfil de organizador esté aprobado.</div>' : '') +
+      (e.status === 'borrador' && !o.approved ? '<div class="notice warn" style="margin-top:12px">🚫 Tu perfil de organizador está suspendido, por eso no puedes publicar.</div>' : '') +
       '<div id="stErr" style="margin-top:12px"></div>' +
       (actions.length ? '<div class="btn-row" style="margin-top:12px">' + actions.map(function (a) {
         return '<button class="' + a[2] + ' small" data-status="' + a[0] + '">' + a[1] + '</button>';
