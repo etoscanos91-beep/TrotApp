@@ -333,7 +333,7 @@ small.muted { display: block; margin-top: 4px; font-size: .8rem; }
 .map-search { display: flex; gap: 8px; }
 .map-search input { flex: 1; min-width: 0; }
 .map-search .btn { flex: none; }
-.map-results { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card, #fff); max-height: 260px; overflow: auto; }
+.map-results { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card, #fff); overflow: hidden; }
 .map-results > div { padding: 10px 12px; }
 .map-results button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 12px; font: inherit; color: inherit; cursor: pointer; }
 .map-results button:last-child { border-bottom: 0; }
@@ -342,3 +342,7 @@ small.muted { display: block; margin-top: 4px; font-size: .8rem; }
 .map-box { position: relative; height: 260px; margin-top: 8px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--soft); z-index: 0; }
 .map-msg { padding: 16px; }
 .map-help { margin: 6px 0 0; }
+.map-google { padding: 10px 12px; border-top: 1px solid var(--line); }
+.map-google .btn { margin-left: 4px; }
+.map-google ol { margin: 8px 0 0; padding-left: 20px; }
+.map-google li { margin: 2px 0; }
