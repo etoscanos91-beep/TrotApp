@@ -795,6 +795,8 @@
       acc = h ? await myAccess(h) : acc;
       if (!h || !acc.canManage) { shell({ seq: seq,  back: '#/caballos', title: 'Editar' }, '<div class="card empty">Solo el dueño o quien administra puede editar la ficha.</div>'); return; }
     }
+    // Si el dueño aún no acepta el caballo, quien lo dio de alta puede corregir su nombre y WhatsApp
+    var pendingInv = id && acc.isOwner ? (await q(sb.from('horse_members').select('id, display_name, phone').eq('horse_id', id).eq('transfer_ownership', true).is('user_id', null)))[0] : null;
     // Nombres de ranchos que ya existen, para no escribirlos distinto cada vez
     var placeNames = [], seenPlaces = {};
     (await q(sb.from('horses').select('place_name').not('place_name', 'is', null))).forEach(function (x) {
@@ -817,6 +819,10 @@
         '<div class="field"><label>WhatsApp del dueño <span class="opt">opcional</span></label><input name="owner_phone" type="tel" maxlength="30" placeholder="Ej. 55 1234 5678"></div>' +
         '</div><p class="muted small" style="margin-top:0">Al guardar te daremos un enlace para invitar al dueño a TrotApp. Cuando lo acepte, el caballo pasará a su cuenta y tú seguirás en su equipo, administrando la información (el dueño puede cambiarlo).</p></div>' +
         '</fieldset>' : '') +
+      (pendingInv ? '<fieldset><legend>👑 Dueño (aún no acepta)</legend><div class="grid2">' +
+        '<div class="field"><label>Nombre del dueño</label><input name="owner_name" maxlength="100" required value="' + esc(pendingInv.display_name || h.owner_name || '') + '" placeholder="Ej. Mariana Torres"></div>' +
+        '<div class="field"><label>WhatsApp del dueño <span class="opt">opcional</span></label><input name="owner_phone" type="tel" maxlength="30" value="' + esc(pendingInv.phone || '') + '" placeholder="Ej. 55 1234 5678"></div>' +
+        '</div><p class="muted small" style="margin-top:0">Puedes corregir estos datos mientras el dueño no acepte. Cuando acepte, solo él podrá cambiarlos.</p></fieldset>' : '') +
       inp('name', 'Nombre', { req: true, ph: 'Ej. Canela del Valle' }) +
       '<div class="grid2">' + inp('breed', 'Raza', { ph: 'Cuarto de Milla, Azteca…' }) + inp('color', 'Color', { ph: 'Alazán, tordillo…', max: 60 }) +
       '<div class="field"><label>Sexo</label><select name="sex"><option value="">Selecciona…</option>' + Object.keys(SEX).map(function (k) { return '<option value="' + k + '"' + (h.sex === k ? ' selected' : '') + '>' + SEX[k] + '</option>'; }).join('') + '</select></div>' +
@@ -854,6 +860,7 @@
       var forOther = !id && d.creator_role && d.creator_role !== 'dueno';
       if (forOther) { row.owner_name = d.owner_name; row.creator_role = d.creator_role; }
       if (!id && !forOther) row.owner_name = myName();
+      if (pendingInv) row.owner_name = d.owner_name;
       try {
         var saved = id
           ? (await q(sb.from('horses').update(row).eq('id', id).select().single()))
@@ -866,6 +873,9 @@
           if (up.error) throw up.error;
           if (h.photo_path) await sb.storage.from('horse-photos').remove([h.photo_path]);
           await q(sb.from('horses').update({ photo_path: path }).eq('id', saved.id));
+        }
+        if (pendingInv) {
+          await q(sb.from('horse_members').update({ display_name: d.owner_name, phone: nul(d.owner_phone) }).eq('id', pendingInv.id));
         }
         if (forOther) {
           await q(sb.from('horse_members').insert({ horse_id: saved.id, role: 'dueno', display_name: d.owner_name, phone: nul(d.owner_phone), transfer_ownership: true }));
