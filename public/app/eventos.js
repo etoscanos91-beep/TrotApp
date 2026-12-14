@@ -174,7 +174,8 @@
     discs.forEach(function (d) { discById[d.id] = d; });
 
     var html = '<div class="section-head" style="margin-bottom:4px"><h1 style="margin:0">Eventos</h1>' +
-      '<a class="btn small ghost" href="#/organizar">📣 Organizar</a></div>' +
+      '<div class="btn-row">' + (t.state.session ? '<a class="btn small ghost" href="#/mis-eventos">🎟️ Mis inscripciones</a>' : '') +
+      '<a class="btn small ghost" href="#/organizar">📣 Organizar</a></div></div>' +
       '<p class="muted" style="margin:0 0 12px">Lazadas, barriles, charreadas y más, cerca de ti.</p>' +
       '<input id="evSearch" type="search" placeholder="🔎 Buscar por nombre, ciudad u organizador" value="' + t.esc(filters.text) + '">' +
       '<div class="htabs ev-chips" id="evDisc">' +
@@ -366,6 +367,7 @@
             '<div class="ev-top"><span><b>' + t.esc(s.name) + '</b></span><span class="small ' + (full ? 'warn-text' : 'muted') + '">' +
             k.occupied + ' de ' + s.capacity + (full ? ' · lleno' : '') + (k.waiting ? ' · ' + k.waiting + ' en espera' : '') + '</span></div>' +
             '<div class="bar"><i style="width:' + pct + '%' + (full ? ';background:var(--warn)' : '') + '"></i></div>' +
+            joinButton(e, c, s, state, full, list) +
             (list.length ? '<details class="ev-people"><summary>Ver inscritos' + (wait.length ? ' y lista de espera' : '') + '</summary>' +
               '<ol>' + inn.map(function (x) { return personLi(x); }).join('') + '</ol>' +
               (wait.length ? '<div class="muted small" style="margin-top:6px"><b>Lista de espera</b></div><ol>' + wait.map(function (x) { return personLi(x); }).join('') + '</ol>' : '') +
@@ -391,6 +393,10 @@
     }
     t.shell({ seq: seq, back: backToEvents(), title: e.title, nav: 'events' }, html);
 
+    // Sin cuenta: después de entrar regresa a la inscripción
+    document.querySelectorAll('[data-back]').forEach(function (a) {
+      a.onclick = function () { sessionStorage.setItem('trotapp_back', a.getAttribute('data-back')); };
+    });
     // En el celular, usar el menú de compartir del teléfono si existe
     var share = document.getElementById('evShare');
     if (share && navigator.share) {
@@ -399,6 +405,22 @@
         navigator.share({ title: e.title, text: e.title + ' · ' + dateRange(e.start_date, e.end_date), url: shareUrl }).catch(function () {});
       };
     }
+  }
+  // Botón para inscribirse a un cupo (o lo que ya tengo en él)
+  function joinButton(e, c, s, state, full, list) {
+    var t = T();
+    var mine = list.filter(function (x) { return x.is_me; })[0];
+    if (mine) {
+      var lbl = { confirmada: '✅ Estás inscrito', pendiente: '⏳ Esperando aprobación', ofrecida: '🎉 Tienes un lugar ofrecido', en_espera: '⏳ Lugar ' + mine.wait_position + ' en la lista de espera' }[mine.status];
+      return '<div class="ev-join"><a class="tag ' + (mine.status === 'confirmada' ? 'green' : mine.status === 'ofrecida' ? 'sky' : 'amber') + '" href="#/mis-eventos">' + lbl + ' ›</a></div>';
+    }
+    if (state !== 'open') return '';
+    var label = full ? 'Entrar a la lista de espera' : (c.approval_mode === 'manual' ? 'Solicitar lugar' : 'Inscribirme');
+    var href = '#/evento/' + e.id + '/inscribirme/' + s.id;
+    if (!t.state.session) {
+      return '<div class="ev-join"><a class="btn small' + (full ? ' ghost' : '') + '" href="#/entrar" data-back="' + t.esc(href.slice(1)) + '">' + label + '</a> <span class="muted small">Necesitas una cuenta gratis</span></div>';
+    }
+    return '<div class="ev-join"><a class="btn small' + (full ? ' ghost' : '') + '" href="' + href + '">' + label + '</a></div>';
   }
   function personLi(x) {
     var t = T();
@@ -413,16 +435,17 @@
   // ---------- Enrutador del módulo ----------
   window.TrotEventos = {
     handles: function (parts) {
-      return parts[0] === 'eventos' || (parts[0] === 'evento' && !!parts[1]) || parts[0] === 'organizar';
+      return parts[0] === 'eventos' || (parts[0] === 'evento' && !!parts[1]) || parts[0] === 'organizar' || parts[0] === 'mis-eventos';
     },
     route: async function (parts) {
       if (parts[0] === 'eventos') return viewDiscover();
-      if (parts[0] === 'evento') return viewEvent(parts[1]);
-      if (parts[0] === 'organizar') {
-        // El panel del organizador necesita cuenta: después de entrar regresa aquí
-        if (!T().state.session) { sessionStorage.setItem('trotapp_back', '/' + parts.join('/')); T().go('/entrar'); return; }
-        return window.TrotOrganizar.route(parts.slice(1));
-      }
+      if (parts[0] === 'evento' && !parts[2]) return viewEvent(parts[1]);
+      // Lo demás necesita cuenta: después de entrar regresa aquí
+      if (!T().state.session) { sessionStorage.setItem('trotapp_back', '/' + parts.join('/')); T().go('/entrar'); return; }
+      if (parts[0] === 'evento' && parts[2] === 'inscribirme' && parts[3]) return window.TrotInscripcion.viewRegister(parts[1], parts[3]);
+      if (parts[0] === 'mis-eventos') return window.TrotInscripcion.viewMine();
+      if (parts[0] === 'organizar') return window.TrotOrganizar.route(parts.slice(1));
+      T().go('/eventos');
     },
     // Herramientas para eventos-organizar.js
     util: { mediaUrl: mediaUrl, dateRange: dateRange, fmtDateTime: fmtDateTime, money: money, regState: regState, loadDisciplines: loadDisciplines, MEDIA_BUCKET: MEDIA_BUCKET, TZ: TZ }
