@@ -435,7 +435,7 @@
   // ---------- Enrutador del módulo ----------
   window.TrotEventos = {
     handles: function (parts) {
-      return parts[0] === 'eventos' || (parts[0] === 'evento' && !!parts[1]) || parts[0] === 'organizar' || parts[0] === 'mis-eventos';
+      return parts[0] === 'eventos' || (parts[0] === 'evento' && !!parts[1]) || parts[0] === 'organizar' || parts[0] === 'mis-eventos' || parts[0] === 'avisos';
     },
     route: async function (parts) {
       if (parts[0] === 'eventos') return viewDiscover();
@@ -444,6 +444,7 @@
       if (!T().state.session) { sessionStorage.setItem('trotapp_back', '/' + parts.join('/')); T().go('/entrar'); return; }
       if (parts[0] === 'evento' && parts[2] === 'inscribirme' && parts[3]) return window.TrotInscripcion.viewRegister(parts[1], parts[3]);
       if (parts[0] === 'mis-eventos') return window.TrotInscripcion.viewMine();
+      if (parts[0] === 'avisos') return window.TrotAvisos.viewNotices();
       if (parts[0] === 'organizar') return window.TrotOrganizar.route(parts.slice(1));
       T().go('/eventos');
     },
