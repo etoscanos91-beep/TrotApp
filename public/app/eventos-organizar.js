@@ -113,7 +113,7 @@
       t.shell({ seq: seq, back: '#/eventos', title: 'Organizar eventos', nav: 'events' },
         '<h1>Organiza tus eventos en TrotApp</h1>' +
         '<p class="muted">Publica convocatorias, configura grupos y cupos, y recibe inscripciones con lista de espera automática. ' +
-        'Primero crea tu perfil de organizador; lo revisamos para evitar eventos falsos y te avisamos cuando esté aprobado. Mientras tanto ya puedes preparar tus eventos.</p>' +
+        'Primero crea tu perfil de organizador. En cuanto lo guardes podrás publicar tus eventos.</p>' +
         organizerForm(null, true));
       bindOrganizerForm(null);
       return;
@@ -121,10 +121,10 @@
     var events = await t.q(t.sb.from('ev_events').select('id, title, status, start_date, end_date, city, state, poster_path, discipline_id')
       .eq('organizer_id', o.id).order('start_date', { ascending: false }));
     var html = '<div class="section-head"><h1 style="margin:0">Mis eventos</h1><a class="btn small" href="#/organizar/nuevo">+ Crear evento</a></div>' +
-      (o.approved ? '' : '<div class="notice warn">⏳ Tu perfil de organizador está en revisión. Puedes preparar tus eventos; podrás publicarlos en cuanto esté aprobado.</div>') +
+      (o.approved ? '' : '<div class="notice warn">🚫 Tu perfil de organizador está suspendido, por eso no puedes publicar eventos. Si crees que es un error, escríbenos.</div>') +
       '<a class="card horse-row" href="#/organizar/perfil" style="margin-bottom:14px"><div class="av initials">' + t.initials(o.name) + '</div>' +
       '<div class="info"><strong>' + t.esc(o.name) + '</strong><div class="sub">' + t.esc([o.city, o.state].filter(Boolean).join(', ') || 'Editar perfil') + '</div></div>' +
-      '<span class="tag ' + (o.approved ? 'green' : 'amber') + '">' + (o.approved ? 'Aprobado' : 'En revisión') + '</span></a>';
+      (o.approved ? '<span class="chev">›</span>' : '<span class="tag red">Suspendido</span>') + '</a>';
     if (!events.length) {
       html += '<div class="card empty"><div class="big">📣</div><p>Aún no tienes eventos.</p><a class="btn" href="#/organizar/nuevo">Crear mi primer evento</a></div>';
     } else {
@@ -293,7 +293,7 @@
       '<h1 style="margin:4px 0">' + t.esc(e.title) + '</h1>' +
       '<div class="muted">' + t.esc(U().dateRange(e.start_date, e.end_date) + ' · ' + e.city + ', ' + e.state) + '</div>' +
       '<div class="badges"><span class="tag ' + s.cls + '">' + s.label + '</span></div>' +
-      (e.status === 'borrador' && !o.approved ? '<div class="notice warn" style="margin-top:12px">⏳ Podrás publicar cuando tu perfil de organizador esté aprobado.</div>' : '') +
+      (e.status === 'borrador' && !o.approved ? '<div class="notice warn" style="margin-top:12px">🚫 Tu perfil de organizador está suspendido, por eso no puedes publicar.</div>' : '') +
       '<div id="stErr" style="margin-top:12px"></div>' +
       (actions.length ? '<div class="btn-row" style="margin-top:12px">' + actions.map(function (a) {
         return '<button class="' + a[2] + ' small" data-status="' + a[0] + '">' + a[1] + '</button>';
