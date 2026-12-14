@@ -249,7 +249,9 @@
       ? '<button class="back" onclick="history.length > 1 ? history.back() : (location.hash = \'' + esc(opts.back) + '\')" aria-label="Regresar">‹</button><div class="title">' + esc(opts.title || '') + '</div>'
       : '<a class="brand" href="#/"><picture><source srcset="/brand/head-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/head.png" alt=""></picture>TrotApp</a><div class="title"></div>';
     $app.innerHTML =
-      '<header class="topbar"><div class="wrap">' + top + (opts.action || '') + '</div></header>' +
+      '<header class="topbar"><div class="wrap">' + top + (opts.action || '') +
+      (logged ? '<a class="bell" href="#/avisos" aria-label="Avisos">🔔<span id="bellCount" class="hidden"></span></a>' : '') +
+      '</div></header>' +
       '<main><div class="wrap">' + content + '</div></main>' +
       (logged
         ? '<nav class="bottom"><div class="wrap">' +
@@ -265,6 +267,21 @@
           '<a href="#/entrar"><span>👤</span>Entrar</a>' +
           '</div></nav>');
     window.scrollTo(0, 0);
+    if (logged) updateBell();
+  }
+  // Número de avisos sin leer en la campanita
+  var bellTimer = null;
+  function updateBell() {
+    clearTimeout(bellTimer);
+    bellTimer = setTimeout(async function () {
+      try {
+        var r = await sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null);
+        var el = document.getElementById('bellCount');
+        if (!el || r.error) return;
+        el.textContent = r.count > 9 ? '9+' : String(r.count || '');
+        el.classList.toggle('hidden', !r.count);
+      } catch (e) { /* sin conexión: no pasa nada */ }
+    }, 150);
   }
   function loading() { $app.innerHTML = '<div class="loading">Cargando… 🐴</div>'; }
 
@@ -1438,7 +1455,7 @@
     esc: esc, q: q, fmt: fmt, fmtShort: fmtShort, parse: parse, toStr: toStr, today: today, addDays: addDays, diffDays: diffDays,
     toast: toast, errMsg: errMsg, go: go, formData: formData, nul: nul, uid: uid, myName: myName,
     waNumber: waNumber, waUrl: waUrl, placeKey: placeKey, fmtSize: fmtSize, initials: initials,
-    shell: shell, loading: loading, viewAuth: viewAuth, loadHorses: loadHorses, resizeImage: resizeImage
+    shell: shell, loading: loading, updateBell: updateBell, viewAuth: viewAuth, loadHorses: loadHorses, resizeImage: resizeImage
   };
 
   window.addEventListener('unhandledrejection', function (ev) { if (ev.reason === STALE) ev.preventDefault(); });

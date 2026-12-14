@@ -7,6 +7,7 @@
  *   #/organizar/:id/editar           editar convocatoria
  *   #/organizar/:id/grupo/nuevo      agregar grupo con sus cupos
  *   #/organizar/:id/grupo/:cid       editar grupo y cupos
+ *   #/organizar/:id/inscritos        inscritos, aprobar o rechazar, lista de espera e historial
  */
 (function () {
   'use strict';
@@ -298,6 +299,7 @@
         return '<button class="' + a[2] + ' small" data-status="' + a[0] + '">' + a[1] + '</button>';
       }).join('') + '</div>' : '') +
       '<div class="btn-row" style="margin-top:10px">' +
+      '<a class="btn small" href="#/organizar/' + e.id + '/inscritos">👥 Inscritos' + (totalIn + totalWait ? ' (' + (totalIn + totalWait) + ')' : '') + '</a>' +
       '<a class="btn ghost small" href="#/organizar/' + e.id + '/editar">✏️ Editar convocatoria</a>' +
       '<a class="btn ghost small" href="#/evento/' + e.id + '">👁️ Ver como participante</a>' +
       (e.status === 'borrador' ? '<button class="btn danger small" id="delEv">Borrar borrador</button>' : '') +
@@ -500,6 +502,114 @@
     };
   }
 
+  // ---------- Inscritos ----------
+  var ENTRY_LABEL = {
+    confirmada: ['Confirmado', 'green'], pendiente: ['Por aprobar', 'amber'], ofrecida: ['Lugar ofrecido', 'sky'], en_espera: ['En espera', 'amber'],
+    cancelada: ['Canceló', 'gray'], rechazada: ['Rechazado', 'red'], vencida: ['No respondió a tiempo', 'gray'], retirada: ['Retirado', 'red']
+  };
+  async function viewEntries(eventId, catFilter) {
+    var t = T(), seq = t.seq();
+    t.loading();
+    try { await t.sb.rpc('ev_expire_offers', { p_event: eventId }); } catch (er) { /* no es grave */ }
+    var data = await Promise.all([
+      loadMyEvent(eventId),
+      t.q(t.sb.from('ev_entries').select('*').eq('event_id', eventId).order('requested_at').order('seq')),
+      t.q(t.sb.from('ev_entry_log').select('*').eq('event_id', eventId).order('id'))
+    ]);
+    var e = data[0], entries = data[1] || [], logs = data[2] || [];
+    if (!e || !t.state.session || !(await isMine(e))) {
+      t.shell({ seq: seq, back: '#/organizar', title: 'Inscritos' }, '<div class="card empty">No encontramos este evento entre los tuyos.</div>');
+      return;
+    }
+    var cats = (e.ev_categories || []).slice().sort(function (a, b) { return a.sort - b.sort || a.name.localeCompare(b.name, 'es'); });
+    var cat = cats.filter(function (c) { return c.id === catFilter; })[0] || cats[0];
+    var logBy = {};
+    logs.forEach(function (l) { (logBy[l.entry_id] = logBy[l.entry_id] || []).push(l); });
+    var pend = entries.filter(function (x) { return x.status === 'pendiente'; }).length;
+
+    var html = '<div class="ev-card-disc">' + t.esc(e.title) + '</div><h1 style="margin:4px 0 8px">Inscritos</h1>' +
+      (pend ? '<div class="notice warn">Tienes ' + pend + (pend === 1 ? ' solicitud' : ' solicitudes') + ' por aprobar.</div>' : '') +
+      '<div id="enErr"></div>';
+    if (!cats.length) html += '<div class="card empty">Este evento aún no tiene grupos.</div>';
+    if (cats.length > 1) {
+      html += '<div class="htabs">' + cats.map(function (c) {
+        var n = entries.filter(function (x) { return x.category_id === c.id && x.status === 'pendiente'; }).length;
+        return '<a href="#/organizar/' + e.id + '/inscritos/' + c.id + '" class="' + (c === cat ? 'on' : '') + '">' + t.esc(c.name) + (n ? ' · ' + n + ' ⏳' : '') + '</a>';
+      }).join('') + '</div>';
+    }
+    if (cat) {
+      var slots = (cat.ev_slots || []).slice().sort(function (a, b) { return a.sort - b.sort; });
+      html += slots.map(function (sl) {
+        var mine = entries.filter(function (x) { return x.slot_id === sl.id; });
+        var inn = mine.filter(function (x) { return ['confirmada', 'pendiente', 'ofrecida'].indexOf(x.status) >= 0; });
+        var wait = mine.filter(function (x) { return x.status === 'en_espera'; });
+        var old = mine.filter(function (x) { return ['confirmada', 'pendiente', 'ofrecida', 'en_espera'].indexOf(x.status) < 0; });
+        return '<div class="section card"><div class="section-head"><h2>' + t.esc(sl.name) + '</h2><span class="muted small">' + inn.length + ' de ' + sl.capacity + (wait.length ? ' · ' + wait.length + ' en espera' : '') + '</span></div>' +
+          (inn.length ? inn.map(function (x, i) { return entryRow(x, i + 1, logBy[x.id]); }).join('') : '<p class="muted small">Nadie inscrito todavía.</p>') +
+          (wait.length ? '<h3 style="margin-top:14px">Lista de espera</h3><p class="muted small" style="margin-top:-4px">En orden de llegada. Si se libera un lugar, el sistema lo ofrece al primero automáticamente.</p>' +
+            wait.map(function (x, i) { return entryRow(x, i + 1, logBy[x.id]); }).join('') : '') +
+          (old.length ? '<details class="ev-people"><summary>Historial (' + old.length + ')</summary>' + old.map(function (x) { return entryRow(x, null, logBy[x.id]); }).join('') + '</details>' : '') +
+          (inn.length ? '<button class="btn ghost small" data-copy="' + sl.id + '" style="margin-top:10px">📋 Copiar lista</button>' : '') +
+          '</div>';
+      }).join('');
+    }
+    t.shell({ seq: seq, back: '#/organizar/' + e.id, title: 'Inscritos', nav: 'events' }, html);
+
+    document.querySelectorAll('[data-copy]').forEach(function (b) {
+      b.onclick = function () {
+        var sl = b.getAttribute('data-copy');
+        var lines = entries.filter(function (x) { return x.slot_id === sl && ['confirmada', 'pendiente', 'ofrecida'].indexOf(x.status) >= 0; })
+          .map(function (x, i) { return (i + 1) + '. ' + x.display_name + (x.horse_name ? ' (' + x.horse_name + ')' : '') + (x.team_members ? ' · ' + x.team_members : ''); });
+        var text = e.title + ' · ' + cat.name + '\n' + lines.join('\n');
+        if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { t.toast('Lista copiada'); }, function () { prompt('Copia la lista:', text); });
+        else prompt('Copia la lista:', text);
+      };
+    });
+    document.querySelectorAll('[data-entry-act]').forEach(function (b) {
+      b.onclick = async function () {
+        var act = b.getAttribute('data-entry-act'), id = b.getAttribute('data-id'), note = null;
+        if (act === 'reject' || act === 'remove') {
+          note = prompt(act === 'reject' ? '¿Por qué no se aprueba? (opcional, se le avisará)' : '¿Por qué se retira? (opcional, se le avisará)', '');
+          if (note === null) return;
+        }
+        b.disabled = true;
+        try {
+          if (act === 'approve') await t.q(t.sb.rpc('ev_review_entry', { p_entry: id, p_approve: true, p_note: null }));
+          else if (act === 'reject') await t.q(t.sb.rpc('ev_review_entry', { p_entry: id, p_approve: false, p_note: note || null }));
+          else await t.q(t.sb.rpc('ev_remove_entry', { p_entry: id, p_note: note || null }));
+          t.toast(act === 'approve' ? 'Aprobado' : act === 'reject' ? 'Rechazado' : 'Retirado');
+          viewEntries(eventId, cat.id);
+        } catch (er) { showErr('enErr', er); b.disabled = false; }
+      };
+    });
+  }
+  async function isMine(e) {
+    var o = await myOrganizer();
+    return !!o && e.organizer_id === o.id;
+  }
+  function entryRow(x, num, log) {
+    var t = T(), lab = ENTRY_LABEL[x.status] || [x.status, 'gray'];
+    var when = new Date(x.requested_at).toLocaleString('es-MX', { timeZone: U().TZ, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' });
+    var acts = '';
+    if (x.status === 'pendiente') {
+      acts = '<button class="btn small" data-entry-act="approve" data-id="' + x.id + '">Aprobar</button>' +
+        '<button class="btn ghost small" data-entry-act="reject" data-id="' + x.id + '">Rechazar</button>';
+    } else if (['confirmada', 'ofrecida', 'en_espera'].indexOf(x.status) >= 0) {
+      acts = '<button class="btn danger small" data-entry-act="remove" data-id="' + x.id + '">Retirar</button>';
+    }
+    return '<div class="entry-row">' + (num ? '<div class="num">' + num + '</div>' : '') +
+      '<div class="info"><strong>' + t.esc(x.display_name) + '</strong> <span class="tag ' + lab[1] + '">' + lab[0] + '</span>' +
+      '<div class="muted small">' + t.esc([x.horse_name ? '🐴 ' + x.horse_name : '', x.team_members ? '👥 ' + x.team_members : ''].filter(Boolean).join(' · ')) + '</div>' +
+      (x.notes ? '<div class="small">📝 ' + t.esc(x.notes) + '</div>' : '') +
+      '<div class="muted small">Se inscribió el ' + t.esc(when) + (x.status === 'ofrecida' && x.offer_expires_at ? ' · plazo hasta ' + t.esc(U().fmtDateTime(x.offer_expires_at)) : '') + '</div>' +
+      (log && log.length > 1 ? '<details><summary class="muted small" style="cursor:pointer">Historial</summary><ul class="entry-log">' + log.map(function (l) {
+        return '<li>' + t.esc(U().fmtDateTime(l.created_at)) + ': ' + t.esc((ENTRY_LABEL[l.to_status] || [l.to_status])[0]) + (l.note ? ' · ' + t.esc(l.note) : '') + '</li>';
+      }).join('') + '</ul></details>' : '') +
+      (acts ? '<div class="btn-row">' + acts + '</div>' : '') + '</div>' +
+      (t.waNumber(x.phone) ? '<a class="wa-btn" target="_blank" rel="noopener" href="' + t.esc(t.waUrl(x.phone)) + '" aria-label="WhatsApp">💬</a>' : '') +
+      '</div>';
+  }
+
   // ---------- Enrutador ----------
   window.TrotOrganizar = {
     route: async function (parts) {
@@ -508,6 +618,7 @@
       if (parts[0] === 'nuevo') return viewEventForm(null);
       var id = parts[0];
       if (parts[1] === 'editar') return viewEventForm(id);
+      if (parts[1] === 'inscritos') return viewEntries(id, parts[2] || null);
       if (parts[1] === 'grupo' && parts[2] === 'nuevo') return viewCategoryForm(id, null);
       if (parts[1] === 'grupo' && parts[2]) return viewCategoryForm(id, parts[2]);
       return viewManage(id);
