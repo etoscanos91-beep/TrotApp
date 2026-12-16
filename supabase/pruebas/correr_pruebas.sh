@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pruebas del módulo de Eventos en un Postgres LOCAL (nunca en Supabase).
+# Pruebas de Eventos y Pensión en un Postgres LOCAL (nunca en Supabase).
 # Uso: bash supabase/pruebas/correr_pruebas.sh   (necesita Postgres 16+ y el usuario postgres)
 set -u
 cd "$(dirname "$0")/.."
@@ -27,4 +27,11 @@ su postgres -c "psql -q trot_pruebas -c \"select (select max(requested_at) from 
 echo "== 4) Deshacer y volver a aplicar"
 su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/deshacer/20261215000000_eventos_mvp_deshacer.sql" 2>&1 | grep -i error
 su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261215000000_eventos_mvp.sql" 2>&1 | grep -i error
+echo "== 5) Pensión: dietas, entregas y personal (dos veces la migración; revisa que los ERROR sean los marcados con 'falla')"
+reset; su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261217000000_pension_alimentacion.sql" 2>&1 | grep -i error
+su postgres -c "psql -q trot_pruebas -f $TMP/pension_funcional.sql" 2>&1 | grep -v '^ t_as\|^------$\|^ $\|^(1 row)$\|^$'
+
+echo "== 6) Deshacer pensión y volver a aplicar"
+su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/deshacer/20261217000000_pension_alimentacion_deshacer.sql" 2>&1 | grep -i error
+su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261217000000_pension_alimentacion.sql" 2>&1 | grep -i error
 echo "Listo"

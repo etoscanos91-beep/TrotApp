@@ -27,6 +27,17 @@ bitácora (veterinario, herraje, vacunas, desparasitación), pendientes y contro
 - **Contactos:** la pestaña Contactos junta a toda la gente que trabaja con tus caballos (con su WhatsApp).
 - **Ranchos:** cada caballo puede tener su rancho o pensión; en Caballos se ven agrupados por lugar.
 
+## Pensión: alimentación y personal
+
+- **Pensiones** (pestaña Inicio → 🏡 Pensiones): quien administra una pensión la crea y agrega los caballos que administra.
+- **Dieta por caballo** (pestaña Alimentación de cada caballo): mañana, mediodía, tarde, suplementos e indicaciones.
+  La captura el administrador de la pensión; un interruptor decide si el dueño del caballo la ve.
+- **Entregas de alimento**: “Llegó alimento” y “Se acabó”, con foto de evidencia (carpeta privada `feed-photos`).
+  Desde un “Se acabó”, el administrador avisa al dueño por WhatsApp con la foto.
+- **Personal**: el trabajador pide acceso con el código o enlace de la pensión; el administrador aprueba, rechaza o da de baja.
+  El personal ve la dieta de todos los caballos de la pensión y registra entregas, pero no ve bitácora, archivos ni datos de los dueños.
+- **Base de datos:** `supabase/migrations/20261217000000_pension_alimentacion.sql`. Para quitarlo: `supabase/deshacer/`.
+
 ## Módulo de Eventos (en construcción)
 
 Agenda y competencias ecuestres: descubrir eventos, publicar convocatorias, inscribirse con cupos y lista de espera.
