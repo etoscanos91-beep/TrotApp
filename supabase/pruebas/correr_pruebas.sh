@@ -34,4 +34,11 @@ su postgres -c "psql -q trot_pruebas -f $TMP/pension_funcional.sql" 2>&1 | grep 
 echo "== 6) Deshacer pensión y volver a aplicar"
 su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/deshacer/20261217000000_pension_alimentacion_deshacer.sql" 2>&1 | grep -i error
 su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261217000000_pension_alimentacion.sql" 2>&1 | grep -i error
+echo "== 7) Logos de lugares (dos veces la migración; revisa que los ERROR sean los marcados con 'falla')"
+reset; su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261218000000_logos_lugares.sql" 2>&1 | grep -i error
+su postgres -c "psql -q trot_pruebas -f $TMP/logos_funcional.sql" 2>&1 | grep -v '^ t_as\|^------$\|^ $\|^(1 row)$\|^$'
+
+echo "== 8) Deshacer logos y volver a aplicar"
+su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/deshacer/20261218000000_logos_lugares_deshacer.sql" 2>&1 | grep -i error
+su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261218000000_logos_lugares.sql" 2>&1 | grep -i error
 echo "Listo"

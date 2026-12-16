@@ -22,6 +22,10 @@
     agotado: { label: 'Se acabó', ic: '⚠️', bg: 'var(--ev-repro)' }
   };
 
+  // Tipo de lugar (columna stables.kind)
+  var PLACE_KINDS = { pension: 'Pensión', rancho: 'Rancho', hipico: 'Hípico' };
+  var LOGO_BUCKET = 'place-logos';
+
   function T() { return window.Trot; }
   function esc(v) { return T().esc(v); }
 
@@ -48,12 +52,13 @@
   async function viewStables() {
     var t = T(), seq = t.seq();
     t.loading();
-    var list = await myStables();
+    var r = await Promise.all([myStables(), t.loadPlaces()]);
+    var list = r[0];
     var admin = list.filter(function (s) { return s.is_admin; });
     var work = list.filter(function (s) { return !s.is_admin && s.status === 'aprobado'; });
     var waiting = list.filter(function (s) { return !s.is_admin && s.status === 'pendiente'; });
     function row(s, sub) {
-      return '<a class="card horse-row" href="#/pension/' + s.id + '"><div class="avatar place">🏡</div><div class="info"><strong>' + esc(s.name) + '</strong>' +
+      return '<a class="card horse-row" href="#/pension/' + s.id + '">' + t.placeAvatar(t.placeById(s.id)) + '<div class="info"><strong>' + esc(s.name) + '</strong>' +
         '<div class="sub">' + sub + '</div></div><span class="chev">›</span></a>';
     }
     var html = '<h1>Pensiones</h1><p class="muted small">Dietas de cada caballo, entregas de alimento y el personal que trabaja en tu pensión.</p>';
@@ -71,8 +76,10 @@
     html += '<form id="joinForm" class="section card"><h2>👷 Trabajo en una pensión</h2><p class="muted small">Pide al administrador el código de la pensión (o su enlace) y escríbelo aquí. Cuando te apruebe verás qué darle de comer a cada caballo.</p>' +
       '<div class="field"><label>Código de la pensión</label><input name="code" maxlength="12" required placeholder="Ej. 7K2QXP" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:.15em"></div>' +
       '<button class="btn block ghost" type="submit">Buscar pensión</button></form>';
-    html += '<form id="newStable" class="section card"><h2>🏡 Administro una pensión</h2><p class="muted small">Crea tu pensión para capturar la dieta de cada caballo, registrar el alimento que llega y darle acceso a tu personal.</p><div id="err"></div>' +
-      '<div class="field"><label>Nombre de la pensión</label><input name="name" maxlength="80" required placeholder="Ej. Pensión Los Encinos"></div>' +
+    html += '<form id="newStable" class="section card"><h2>🏡 Administro una pensión, rancho o hípico</h2><p class="muted small">Crea tu lugar para capturar la dieta de cada caballo, registrar el alimento que llega y darle acceso a tu personal.</p><div id="err"></div>' +
+      '<div class="grid2"><div class="field"><label>Nombre</label><input name="name" maxlength="80" required placeholder="Ej. Pensión Los Encinos"></div>' +
+      '<div class="field"><label>Es un…</label><select name="kind">' + Object.keys(PLACE_KINDS).map(function (k) { return '<option value="' + k + '">' + PLACE_KINDS[k] + '</option>'; }).join('') + '</select></div></div>' +
+      '<p class="muted small" style="margin-top:0">Después podrás subir el logo del lugar.</p>' +
       '<button class="btn block" type="submit">Crear pensión</button></form>';
     t.shell({ seq: seq, back: '#/', title: 'Pensiones' }, html);
 
@@ -85,7 +92,7 @@
       ev.preventDefault();
       var btn = ev.target.querySelector('button'); btn.disabled = true;
       try {
-        var s = await t.q(t.sb.from('stables').insert({ name: ev.target.name.value.trim() }).select('id').single());
+        var s = await t.q(t.sb.from('stables').insert({ name: ev.target.name.value.trim(), kind: ev.target.kind.value }).select('id').single());
         t.toast('Pensión creada 🏡');
         t.go('/pension/' + s.id);
       } catch (e) {
@@ -136,14 +143,23 @@
   async function viewStable(sid, tab) {
     var t = T(), seq = t.seq();
     t.loading();
-    var s = (await myStables()).filter(function (x) { return x.id === sid; })[0];
+    var r0 = await Promise.all([myStables(), t.loadPlaces()]);
+    var s = r0[0].filter(function (x) { return x.id === sid; })[0];
+    var place = t.placeById(sid) || {};
     if (!s || (!s.is_admin && s.status !== 'aprobado')) {
       t.shell({ seq: seq, back: '#/pensiones', title: 'Pensión' }, '<div class="card empty"><div class="big">🔒</div><p>' + (s ? 'Tu solicitud aún no está aprobada.' : 'Ya no tienes acceso a esta pensión.') + '</p></div>');
       return;
     }
     tab = s.is_admin && tab === 'personal' ? 'personal' : 'dietas';
-    var html = '<div class="hero-horse"><div class="avatar lg place">🏡</div><div style="min-width:0"><h1>' + esc(s.name) + '</h1>' +
-      '<div class="muted small">' + s.horses + (s.horses === 1 ? ' caballo' : ' caballos') + (s.is_admin ? ' · Tú administras' : ' · Administra ' + esc(s.admin_name)) + '</div></div></div>';
+    var html = '<div class="hero-horse">' + t.placeAvatar(place, true) + '<div style="min-width:0"><h1>' + esc(s.name) + '</h1>' +
+      '<div class="muted small">' + (PLACE_KINDS[place.kind] ? PLACE_KINDS[place.kind] + ' · ' : '') + s.horses + (s.horses === 1 ? ' caballo' : ' caballos') + (s.is_admin ? ' · Tú administras' : ' · Administra ' + esc(s.admin_name)) + '</div>' +
+      // Solo el administrador cambia el logo y el tipo de lugar
+      (s.is_admin ? '<div class="logo-tools"><label class="btn small ghost" style="margin:0">📷 ' + (place.logo_path ? 'Cambiar logo' : 'Subir logo') +
+        '<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden></label>' +
+        (place.logo_path ? '<button class="btn small ghost" type="button" id="logoDel">Quitar logo</button>' : '') +
+        (place.id ? '<select id="placeKind" aria-label="Tipo de lugar">' + Object.keys(PLACE_KINDS).map(function (k) { return '<option value="' + k + '"' + (place.kind === k ? ' selected' : '') + '>' + PLACE_KINDS[k] + '</option>'; }).join('') + '</select>' : '') +
+        '</div>' : '') +
+      '</div></div>';
     if (s.is_admin) html += '<div class="htabs"><a href="#/pension/' + sid + '" class="' + (tab === 'dietas' ? 'on' : '') + '">Dietas</a>' +
       '<a href="#/pension/' + sid + '/personal" class="' + (tab === 'personal' ? 'on' : '') + '">Personal' + (s.pending ? ' (' + s.pending + ')' : '') + '</a></div>';
     var after;
@@ -249,7 +265,47 @@
     }
 
     t.shell({ seq: seq, back: '#/pensiones', title: s.name }, html);
+    if (s.is_admin) bindLogoTools(sid, place, tab);
     if (after) after();
+  }
+
+  // ---------- Logo del lugar (solo el administrador) ----------
+  // Se guarda en la carpeta pública place-logos/<id del lugar>/logo-<fecha>.png|jpg
+  function bindLogoTools(sid, place, tab) {
+    var t = T();
+    var file = document.getElementById('logoFile');
+    if (file) file.onchange = async function () {
+      var f = file.files[0];
+      if (!f) return;
+      try {
+        // PNG conserva el fondo transparente; lo demás se guarda como JPG. Máximo 600 px.
+        var png = f.type === 'image/png';
+        var type = png ? 'image/png' : 'image/jpeg', ext = png ? 'png' : 'jpg', blob;
+        try { blob = await t.resizeImage(f, 600, 0.9, type); } catch (e) { blob = f; type = f.type; ext = (f.name.split('.').pop() || 'jpg').toLowerCase(); }
+        var path = sid + '/logo-' + Date.now() + '.' + ext;
+        var up = await t.sb.storage.from(LOGO_BUCKET).upload(path, blob, { contentType: type });
+        if (up.error) throw up.error;
+        await t.q(t.sb.from('stables').update({ logo_path: path }).eq('id', sid));
+        if (place.logo_path) await t.sb.storage.from(LOGO_BUCKET).remove([place.logo_path]);
+        t.toast('Logo guardado ✓');
+        viewStable(sid, tab);
+      } catch (e) { alert(t.errMsg(e)); }
+    };
+    var del = document.getElementById('logoDel');
+    if (del) del.onclick = async function () {
+      if (!confirm('¿Quitar el logo? Volverá a verse la casita 🏡.')) return;
+      try {
+        await t.q(t.sb.from('stables').update({ logo_path: null }).eq('id', sid));
+        await t.sb.storage.from(LOGO_BUCKET).remove([place.logo_path]);
+        t.toast('Logo quitado');
+        viewStable(sid, tab);
+      } catch (e) { alert(t.errMsg(e)); }
+    };
+    var kind = document.getElementById('placeKind');
+    if (kind) kind.onchange = async function () {
+      try { await t.q(t.sb.from('stables').update({ kind: kind.value }).eq('id', sid)); t.toast('Guardado ✓'); viewStable(sid, tab); }
+      catch (e) { alert(t.errMsg(e)); }
+    };
   }
 
   // ---------- Alimentación de un caballo ----------
@@ -274,9 +330,9 @@
       return;
     }
     if (!h) {
-      await t.attachPhotos([info]);
+      await Promise.all([t.attachPhotos([info]), t.loadPlaces()]);
       html += '<div class="hero-horse">' + t.avatar(info, true) + '<div style="min-width:0"><h1>' + esc(info.name) + '</h1><div class="muted small">' +
-        (info.owner_name ? 'Dueño: ' + esc(info.owner_name) : '') + '</div><div class="badges"><span class="tag">🏡 ' + esc(info.stable_name || '') + '</span></div></div></div>';
+        (info.owner_name ? 'Dueño: ' + esc(info.owner_name) : '') + '</div><div class="badges"><span class="tag">' + t.placeIcon(t.placeById(info.stable_id)) + ' ' + esc(info.stable_name || '') + '</span></div></div></div>';
     }
     var data = await Promise.all([
       t.q(t.sb.from('horse_diets').select('*').eq('horse_id', hid).maybeSingle()),
@@ -291,7 +347,7 @@
     // Pensión
     if (info.stable_id) {
       var canRemove = acc.canManage || info.can_edit;
-      html += '<div class="notice" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>🏡 Está en <strong>' + esc(info.stable_name) + '</strong>' +
+      html += '<div class="notice" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>' + t.placeIcon(t.placeById(info.stable_id)) + ' Está en <strong>' + esc(info.stable_name) + '</strong>' +
         (info.can_edit ? '' : '. La dieta la captura su administrador.') + '</span>' + (canRemove ? '<button class="btn small ghost" id="outStable">Sacar de la pensión</button>' : '') + '</div>';
     } else if (adminStables.length) {
       html += '<form id="inStable" class="card" style="margin-bottom:14px"><h2>🏡 ¿Vive en tu pensión?</h2><p class="muted small">Agrégalo y tu personal verá su dieta. Tú decides si el dueño la ve.</p>' +
@@ -468,7 +524,7 @@
       if (!info) return '';
       var diet = (await T().q(T().sb.from('horse_diets').select('*').eq('horse_id', hid).maybeSingle())) || {};
       return '<div class="section card"><div class="section-head"><h2>🥕 Alimentación</h2><a class="btn small ghost" href="#/caballo/' + hid + '/alimentacion">Ver todo</a></div>' +
-        (info.stable_name ? '<p class="muted small" style="margin:0">🏡 ' + esc(info.stable_name) + '</p>' : '') + dietList(diet) + '</div>';
+        (info.stable_name ? '<p class="muted small" style="margin:0">' + T().placeIcon(T().placeById(info.stable_id)) + ' ' + esc(info.stable_name) + '</p>' : '') + dietList(diet) + '</div>';
     } catch (e) {
       if (e === T().STALE) throw e;
       return ''; // si falla, la ficha se muestra igual sin la alimentación
