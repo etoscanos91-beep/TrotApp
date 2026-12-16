@@ -1,7 +1,7 @@
 /* TrotApp · MVP
  * App web (sin compilación) que usa Supabase para usuarios, datos y fotos.
  * Rutas con "#": #/ (inicio), #/caballos, #/rancho/:nombre, #/caballo/:id/:pestaña, #/contactos, #/contacto/:clave,
- *                #/cuenta, #/invitacion/:token
+ *                #/cuenta, #/invitacion/:token, #/caballo/:id/qr (QR imprimible para la caballeriza)
  *                Pensión (en pension.js): #/pensiones, #/pension/:id, #/unirme/:código, #/caballo/:id/alimentacion
  *                Eventos (en eventos.js): #/eventos, #/evento/:id … se pueden ver sin cuenta
  */
@@ -295,6 +295,7 @@
       '<p class="muted">La información de tu caballo, a la mano.</p>' +
       (sessionStorage.getItem('trotapp_invite') ? '<div class="notice">Te invitaron a un equipo. Entra o crea tu cuenta para aceptar.</div>' : '') +
       (/^\/unirme\//.test(sessionStorage.getItem('trotapp_back') || '') ? '<div class="notice">Entra o crea tu cuenta para pedir acceso a la pensión.</div>' : '') +
+      (/^#\/caballo\//.test(location.hash) ? '<div class="notice">🐴 Entra para ver la ficha de este caballo. Al entrar te llevamos directo a él.</div>' : '') +
       '<div class="tabs"><button data-mode="login" class="' + (mode === 'login' ? 'on' : '') + '">Entrar</button><button data-mode="signup" class="' + (mode === 'signup' ? 'on' : '') + '">Crear cuenta</button></div>' +
       (message ? '<div class="notice">' + esc(message) + '</div>' : '') +
       '<div id="err"></div>' +
@@ -520,7 +521,7 @@
     var h = await getHorse(id);
     // El personal de la pensión no ve la ficha completa: lo mandamos a la vista del caballo en su pensión (ahí ve la dieta)
     if (!h && window.TrotPension) { var st = await window.TrotPension.feedStable(id); if (st) { go('/pension/' + st + '/caballo/' + id); return; } }
-    if (!h) { shell({ seq: seq,  back: '#/caballos', title: 'Caballo' }, '<div class="card empty">No encontramos este caballo o no tienes acceso.</div>'); return; }
+    if (!h) { noHorseAccess(seq); return; }
     var acc = await myAccess(h);
     var isOwner = acc.isOwner, canManage = acc.canManage;
     var action = canManage && tab === 'ficha' ? '<a class="btn small ghost" href="#/caballo/' + h.id + '/editar">Editar</a>' : '';
@@ -536,6 +537,7 @@
       html += pendNotif(pend, false);
       // Resumen de la alimentación: solo aparece si la pensión te deja verla (mismas reglas que la pestaña Alimentación)
       if (window.TrotPension) html += await window.TrotPension.feedSummary(h.id);
+      html += '<a class="btn block ghost" style="margin-top:10px" href="#/caballo/' + h.id + '/qr">🔳 QR para la caballeriza</a>';
       html += '<div class="section"><h2>🪪 Identidad</h2><div class="kv">' +
         (h.owner_name ? '<div class="full"><b>Dueño</b><span>' + esc(h.owner_name) + (transfer ? ' · aún no se une' : '') + '</span></div>' : '') +
         (h.place_name ? '<div class="full"><b>Rancho o pensión</b><span>' + esc(h.place_name) + '</span></div>' : '') +
@@ -852,6 +854,65 @@
   }
 
   // ---------- Vistas: crear / editar caballo ----------
+  // Mensaje cuando alguien abre un caballo que no puede ver (por ejemplo, escaneó el QR de otra caballeriza)
+  function noHorseAccess(seq) {
+    shell({ seq: seq, back: '#/caballos', title: 'Caballo' },
+      '<div class="card empty"><div class="big">🔒</div>' +
+      '<p><strong>No tienes acceso a este caballo.</strong></p>' +
+      '<p class="muted small">Si lo cuidas o lo atiendes, pídele al dueño o al administrador que te invite a su equipo en TrotApp. Si trabajas en su pensión, pide que te den de alta como personal.</p>' +
+      '<a class="btn" href="#/">Ir al inicio</a></div>');
+  }
+
+  // ---------- QR para la caballeriza ----------
+  // El QR lleva a la ficha del caballo. Usamos el dominio desde donde se abrió la app (location.origin),
+  // así cuando TrotApp cambie de dominio los QR nuevos salen con el dominio nuevo sin tocar código.
+  function horseUrl(id) { return location.origin + '/app/#/caballo/' + id; }
+  // La librería del QR solo se descarga cuando alguien abre esta pantalla
+  var qrLib = null;
+  function loadQrLib() {
+    if (window.qrcode) return Promise.resolve();
+    if (!qrLib) qrLib = new Promise(function (ok, fail) {
+      var s = document.createElement('script');
+      s.src = '/app/vendor/qrcode-generator-2.0.4.js';
+      s.onload = ok;
+      s.onerror = function () { qrLib = null; fail(new Error('No se pudo cargar el generador de QR. Revisa tu conexión.')); };
+      document.head.appendChild(s);
+    });
+    return qrLib;
+  }
+  // Dibuja el QR como SVG (se ve nítido al imprimir en cualquier tamaño)
+  function qrSvg(text) {
+    var qr = window.qrcode(0, 'M'); // 0 = tamaño automático, M = aguanta ~15% de daño (polvo, rayones)
+    qr.addData(text);
+    qr.make();
+    var n = qr.getModuleCount(), m = 4, d = '';
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (qr.isDark(r, c)) d += 'M' + (c + m) + ' ' + (r + m) + 'h1v1h-1z';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (n + 2 * m) + ' ' + (n + 2 * m) + '" shape-rendering="crispEdges" role="img" aria-label="Código QR">' +
+      '<rect width="100%" height="100%" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
+  }
+  async function viewHorseQR(id) {
+    var seq = routeSeq;
+    loading();
+    var h = await getHorse(id);
+    if (!h) { noHorseAccess(seq); return; }
+    await loadQrLib();
+    var url = horseUrl(h.id);
+    var html =
+      '<p class="muted small no-print">Imprime esta hoja y pégala en la caballeriza de ' + esc(h.name) + '. Quien la escanee con la cámara del celular abrirá su ficha en TrotApp. Solo verá la información quien sea parte de su equipo o del personal de su pensión.</p>' +
+      '<div class="qr-sheet">' +
+      '<img class="qr-logo" src="/brand/logo.png" alt="TrotApp">' +
+      '<h1 class="qr-name">' + esc(h.name) + '</h1>' +
+      (h.place_name ? '<div class="qr-place">🏡 ' + esc(h.place_name) + '</div>' : '') +
+      '<div class="qr-code">' + qrSvg(url) + '</div>' +
+      '<div class="qr-help">Escanea con la cámara de tu celular para ver su ficha, alimentación y bitácora</div>' +
+      '<div class="qr-url">' + esc(url) + '</div>' +
+      '</div>' +
+      '<div class="btn-row no-print" style="margin-top:16px"><button class="btn" type="button" id="qrPrint">🖨️ Imprimir</button><button class="btn ghost" type="button" id="qrCopy">Copiar enlace</button></div>';
+    shell({ seq: seq, back: '#/caballo/' + h.id, title: 'QR de ' + h.name }, html);
+    document.getElementById('qrPrint').onclick = function () { window.print(); };
+    document.getElementById('qrCopy').onclick = function () { copy(url); };
+  }
+
   async function viewHorseForm(id) {
     var seq = routeSeq;
     var h = {}, acc = { isOwner: true, canManage: true };
@@ -1466,7 +1527,18 @@
       if (state.session) { var back = sessionStorage.getItem('trotapp_back') || '/'; sessionStorage.removeItem('trotapp_back'); go(back); return; }
       viewAuth(); return;
     }
-    if (!state.session) { viewAuth(); return; }
+    if (!state.session) {
+      // Llegó escaneando un QR: recordamos el caballo por si crea cuenta y confirma su correo en otra pestaña
+      if (parts[0] === 'caballo' && parts[1]) localStorage.setItem('trotapp_qr_back', JSON.stringify({ path: path, t: Date.now() }));
+      viewAuth(); return;
+    }
+    // Ya entró: si venía de un QR (hace menos de un día) y cayó en el inicio, lo llevamos al caballo
+    var qrBack = null;
+    try { qrBack = JSON.parse(localStorage.getItem('trotapp_qr_back') || 'null'); } catch (e) { /* dato viejo: se ignora */ }
+    if (qrBack) {
+      localStorage.removeItem('trotapp_qr_back');
+      if (!parts.length && qrBack.path && Date.now() - qrBack.t < 864e5) { go(qrBack.path); return; }
+    }
 
     var pending = sessionStorage.getItem('trotapp_invite');
     if (pending && parts[0] !== 'invitacion') { go('/invitacion/' + pending); return; }
@@ -1488,6 +1560,7 @@
         if (tab === 'registro' && parts[3]) return await viewEventForm(id, null, parts[3]);
         if (tab === 'compartir') return await viewShareOwner(id);
         if (tab === 'traspasar') return await viewTransfer(id);
+        if (tab === 'qr') return await viewHorseQR(id);
         if (tab === 'alimentacion') return await window.TrotPension.viewHorseFeed(id);
         if (tab === 'registrar') return await viewPickType(id);
         if (['ficha', 'bitacora', 'archivos', 'equipo', 'reproduccion'].indexOf(tab) >= 0) return await viewHorse(id, tab);

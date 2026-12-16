@@ -349,3 +349,28 @@ small.muted { display: block; margin-top: 4px; font-size: .8rem; }
 .map-google .btn { margin-left: 4px; }
 .map-google ol { margin: 8px 0 0; padding-left: 20px; }
 .map-google li { margin: 2px 0; }
+
+/* ---------- QR para la caballeriza ---------- */
+/* La hoja siempre es blanca (también en modo oscuro) porque es lo que se imprime */
+.qr-sheet { background: #fff; color: #1a1c1f; border: 1px solid var(--line); border-radius: 16px; padding: 24px 20px; text-align: center; max-width: 460px; margin: 0 auto; }
+.qr-logo { height: 44px; width: auto; margin-bottom: 8px; }
+.qr-name { font-family: var(--font-title); font-size: 2.2rem; margin: 4px 0 2px; color: #1a1c1f; overflow-wrap: anywhere; }
+.qr-place { font-size: 1.05rem; color: #4a4f55; }
+.qr-code { width: 100%; max-width: 320px; margin: 16px auto 10px; }
+.qr-code svg { display: block; width: 100%; height: auto; }
+.qr-help { font-size: .95rem; color: #1a1c1f; font-weight: 700; }
+.qr-url { font-size: .72rem; color: #6b7178; margin-top: 8px; overflow-wrap: anywhere; }
+/* Al imprimir solo sale la hoja: sin barra de arriba, sin menú de abajo ni botones */
+@media print {
+  @page { margin: 12mm; }
+  body { background: #fff !important; }
+  .topbar, nav.bottom, .no-print, .toast { display: none !important; }
+  main { padding: 0; }
+  .qr-sheet { border: 2px solid #000; max-width: none; width: 100%; padding: 10mm; }
+  .qr-logo { height: 18mm; }
+  .qr-name { font-size: 34pt; }
+  .qr-place { font-size: 16pt; }
+  .qr-code { max-width: 120mm; }
+  .qr-help { font-size: 14pt; }
+  .qr-url { font-size: 8pt; }
+}
