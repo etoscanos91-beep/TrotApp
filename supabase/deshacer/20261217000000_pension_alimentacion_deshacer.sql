@@ -1,5 +1,11 @@
 -- Deshace supabase/migrations/20261217000000_pension_alimentacion.sql
 -- OJO: borra pensiones, personal, dietas y entregas de alimento. Las fotos de evidencia quedan en Storage (bórralas a mano si quieres).
+-- Si ya corriste los logos de lugares (20261218000000_logos_lugares.sql), esto también los quita
+drop function if exists public.place_logos();
+drop policy if exists "Administrador ve logo del lugar" on storage.objects;
+drop policy if exists "Administrador sube logo del lugar" on storage.objects;
+drop policy if exists "Administrador reemplaza logo del lugar" on storage.objects;
+drop policy if exists "Administrador borra logo del lugar" on storage.objects;
 drop policy if exists "Personal de la pensión ve fotos de caballos" on storage.objects;
 drop policy if exists "Ver evidencia de alimento" on storage.objects;
 drop policy if exists "Subir evidencia de alimento" on storage.objects;

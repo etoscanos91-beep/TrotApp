@@ -149,9 +149,42 @@
     return r.data;
   }
   async function loadHorses() {
-    var horses = await q(sb.from('horses').select('*').order('name'));
+    var r = await Promise.all([q(sb.from('horses').select('*').order('name')), loadPlaces()]);
+    var horses = r[0];
     await attachPhotos(horses);
     return horses;
+  }
+  // ---------- Logos de pensiones, ranchos e hípicos ----------
+  // placeCache.byId[id del lugar] y placeCache.byName[nombre normalizado] → { id, name, kind, logo_path, logo_url }
+  // Si la base de datos aún no tiene los logos (falta correr el SQL), todo sigue funcionando con la casita 🏡.
+  var placeCache = { byId: {}, byName: {} };
+  async function loadPlaces() {
+    var list = [];
+    try { list = await q(sb.rpc('place_logos')); } catch (e) { list = []; }
+    var byId = {}, byName = {};
+    list.forEach(function (p) {
+      p.logo_url = placeLogoUrl(p.logo_path);
+      byId[p.id] = p;
+      if (p.logo_url && !byName[placeKey(p.name)]) byName[placeKey(p.name)] = p;
+    });
+    placeCache = { byId: byId, byName: byName };
+    return placeCache;
+  }
+  function placeLogoUrl(path) {
+    return path ? sb.storage.from('place-logos').getPublicUrl(path).data.publicUrl : null;
+  }
+  // El lugar de un caballo: primero por su pensión (stable_id); si no, por el nombre escrito en su ficha
+  function placeOf(h) {
+    return (h.stable_id && placeCache.byId[h.stable_id]) || placeCache.byName[placeKey(h.place_name)] || null;
+  }
+  // Ícono del lugar: su logo, o la casita 🏡 si no tiene
+  function placeIcon(p, cls) {
+    return p && p.logo_url ? '<img class="' + (cls || 'tag-logo') + '" src="' + esc(p.logo_url) + '" alt="">' : '🏡';
+  }
+  // Cuadrito grande del lugar (listas y encabezados)
+  function placeAvatar(p, big) {
+    var logo = p && p.logo_url;
+    return '<div class="avatar place' + (big ? ' lg' : '') + (logo ? ' logo' : '') + '">' + (logo ? '<img src="' + esc(logo) + '" alt="">' : '🏡') + '</div>';
   }
   var photoCache = {};
   async function attachPhotos(horses) {
@@ -389,6 +422,7 @@
       var k = placeKey(h.place_name) || '_';
       if (!groups[k]) { groups[k] = { key: k, name: k === '_' ? 'Sin rancho asignado' : h.place_name.trim(), horses: [] }; order.push(k); }
       groups[k].horses.push(h);
+      if (k !== '_' && !groups[k].place) groups[k].place = placeOf(h);
     });
     return order.map(function (k) { return groups[k]; }).sort(function (a, b) {
       if (a.key === '_') return 1; if (b.key === '_') return -1;
@@ -442,7 +476,7 @@
       html += '<div class="list" style="margin-top:4px">' + groupPlaces(horses).map(function (g) {
         var pend = pendings(g.horses, events, repros);
         return '<a class="card horse-row" href="#/rancho/' + encodeURIComponent(g.key) + '">' +
-          '<div class="avatar place">' + (g.key === '_' ? '❔' : '🏡') + '</div>' +
+          (g.key === '_' ? '<div class="avatar place">❔</div>' : placeAvatar(g.place)) +
           '<div class="info"><strong>' + esc(g.name) + '</strong><div class="sub">' + g.horses.length + (g.horses.length === 1 ? ' caballo · ' : ' caballos · ') +
           esc(g.horses.map(function (h) { return h.name; }).join(', ')) + '</div><div class="badges" style="margin-top:4px">' + pendSummary(pend) + '</div></div>' +
           '<span class="chev">›</span></a>';
@@ -473,7 +507,7 @@
     var owners = {};
     function otherOwner(h) { return (h.owner_id !== uid() || h.creator_role) && h.owner_name; }
     g.horses.forEach(function (h) { if (otherOwner(h)) owners[h.owner_name] = 1; });
-    var html = '<div class="hero-horse"><div class="avatar lg place">' + (key === '_' ? '❔' : '🏡') + '</div><div style="min-width:0"><h1>' + esc(g.name) + '</h1>' +
+    var html = '<div class="hero-horse">' + (key === '_' ? '<div class="avatar lg place">❔</div>' : placeAvatar(g.place, true)) + '<div style="min-width:0"><h1>' + esc(g.name) + '</h1>' +
       '<div class="muted small">' + g.horses.length + (g.horses.length === 1 ? ' caballo' : ' caballos') + (Object.keys(owners).length ? ' · Dueños: ' + esc(Object.keys(owners).join(', ')) : '') + '</div>' +
       '</div></div>';
     // Los pendientes van detrás de un botón tipo notificación: primero se ven los caballos
@@ -488,7 +522,8 @@
 
   // ---------- Vistas: ficha del caballo ----------
   async function getHorse(id) {
-    var h = await q(sb.from('horses').select('*').eq('id', id).maybeSingle());
+    var r = await Promise.all([q(sb.from('horses').select('*').eq('id', id).maybeSingle()), loadPlaces()]);
+    var h = r[0];
     if (h) await attachPhotos([h]);
     return h;
   }
@@ -511,7 +546,7 @@
       '<div class="muted small">' + esc(horseSub(h) || 'Completa su ficha') + '</div>' +
       '<div class="badges">' + (h.is_registered && h.registration_number ? '<span class="tag green">Reg. ' + esc(h.registration_number) + '</span>' : '') +
       (h.microchip ? '<span class="tag sky">Chip ' + esc(h.microchip) + '</span>' : '') +
-      (placeKey(h.place_name) ? '<a class="tag" href="#/rancho/' + encodeURIComponent(placeKey(h.place_name)) + '">🏡 ' + esc(h.place_name) + '</a>' : '') +
+      (placeKey(h.place_name) ? '<a class="tag" href="#/rancho/' + encodeURIComponent(placeKey(h.place_name)) + '">' + placeIcon(placeOf(h)) + ' ' + esc(h.place_name) + '</a>' : '') +
       (!isOwner ? '<span class="tag violet">Soy parte del equipo</span>' : h.creator_role ? '<span class="tag amber">⏳ Esperando al dueño</span>' : '') + '</div></div></div>';
   }
 
@@ -902,7 +937,7 @@
       '<div class="qr-sheet">' +
       '<img class="qr-logo" src="/brand/logo.png" alt="TrotApp">' +
       '<h1 class="qr-name">' + esc(h.name) + '</h1>' +
-      (h.place_name ? '<div class="qr-place">🏡 ' + esc(h.place_name) + '</div>' : '') +
+      (h.place_name ? '<div class="qr-place">' + placeIcon(placeOf(h), 'qr-place-logo') + ' <span>' + esc(h.place_name) + '</span></div>' : '') +
       '<div class="qr-code">' + qrSvg(url) + '</div>' +
       '<div class="qr-help">Escanea con la cámara de tu celular para ver su ficha, alimentación y bitácora</div>' +
       '<div class="qr-url">' + esc(url) + '</div>' +
@@ -1043,7 +1078,7 @@
       go('/caballos');
     } catch (e) { alert(errMsg(e)); }
   }
-  function resizeImage(file, max, quality) {
+  function resizeImage(file, max, quality, type) {
     return new Promise(function (resolve, reject) {
       var img = new Image();
       img.onload = function () {
@@ -1051,7 +1086,7 @@
         var c = document.createElement('canvas');
         c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        c.toBlob(function (b) { URL.revokeObjectURL(img.src); b ? resolve(b) : reject(new Error('No se pudo procesar la foto')); }, 'image/jpeg', quality || 0.85);
+        c.toBlob(function (b) { URL.revokeObjectURL(img.src); b ? resolve(b) : reject(new Error('No se pudo procesar la foto')); }, type || 'image/jpeg', quality || 0.85);
       };
       img.onerror = function () { reject(new Error('No se pudo leer la foto')); };
       img.src = URL.createObjectURL(file);
@@ -1378,7 +1413,8 @@
   async function viewContact(key) {
     var seq = routeSeq;
     loading();
-    var c = (await loadContacts()).filter(function (x) { return x.key === key; })[0];
+    var lc = await Promise.all([loadContacts(), loadPlaces()]);
+    var c = lc[0].filter(function (x) { return x.key === key; })[0];
     if (!c) { shell({ seq: seq, back: '#/contactos', title: 'Contacto' }, '<div class="card empty">Esta persona ya no trabaja con tus caballos.</div>'); return; }
     var wa = waNumber(c.phone);
     var places = [];
@@ -1390,7 +1426,7 @@
       (c.phone ? '<p class="muted" style="margin:10px 0 0">📱 ' + esc(c.phone) + '</p>' : '<p class="muted small" style="margin:10px 0 0">Sin teléfono registrado.</p>') +
       (wa ? '<div class="btn-row" style="justify-content:center;margin-top:12px"><a class="btn" target="_blank" rel="noopener" href="' + esc(waUrl(c.phone)) + '">💬 WhatsApp</a><a class="btn ghost" href="tel:+' + esc(wa) + '">📞 Llamar</a></div>' : '') +
       '</div>';
-    if (places.length) html += '<div class="section"><h2>🏡 Ranchos y pensiones</h2><div class="badges">' + places.map(function (p) { return '<a class="tag sky" href="#/rancho/' + encodeURIComponent(placeKey(p)) + '">' + esc(p) + '</a>'; }).join('') + '</div></div>';
+    if (places.length) html += '<div class="section"><h2>🏡 Ranchos y pensiones</h2><div class="badges">' + places.map(function (p) { return '<a class="tag sky" href="#/rancho/' + encodeURIComponent(placeKey(p)) + '">' + placeIcon(placeCache.byName[placeKey(p)]) + ' ' + esc(p) + '</a>'; }).join('') + '</div></div>';
     html += '<div class="section"><h2>🐴 Caballos con los que trabaja</h2><div class="list">' + c.horses.map(function (x) {
       var r = ROLES[x.role] || ROLES.dueno;
       return '<a class="card horse-row" href="#/caballo/' + x.id + '/equipo"><div class="avatar">🐴</div><div class="info"><strong>' + esc(x.name) + '</strong>' +
@@ -1590,7 +1626,9 @@
     toast: toast, errMsg: errMsg, go: go, formData: formData, nul: nul, uid: uid, myName: myName,
     waNumber: waNumber, waUrl: waUrl, placeKey: placeKey, fmtSize: fmtSize, initials: initials,
     shell: shell, loading: loading, updateBell: updateBell, viewAuth: viewAuth, loadHorses: loadHorses, resizeImage: resizeImage,
-    getHorse: getHorse, myAccess: myAccess, horseHeader: horseHeader, horseTabs: horseTabs, avatar: avatar, attachPhotos: attachPhotos, copy: copy
+    getHorse: getHorse, myAccess: myAccess, horseHeader: horseHeader, horseTabs: horseTabs, avatar: avatar, attachPhotos: attachPhotos, copy: copy,
+    loadPlaces: loadPlaces, placeLogoUrl: placeLogoUrl, placeIcon: placeIcon, placeAvatar: placeAvatar,
+    placeById: function (id) { return (id && placeCache.byId[id]) || null; }
   };
 
   window.addEventListener('unhandledrejection', function (ev) { if (ev.reason === STALE) ev.preventDefault(); });

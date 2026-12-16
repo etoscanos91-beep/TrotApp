@@ -37,6 +37,9 @@ bitácora (veterinario, herraje, vacunas, desparasitación), pendientes y contro
 - **Personal**: el trabajador pide acceso con el código o enlace de la pensión; el administrador aprueba, rechaza o da de baja.
   El personal ve la dieta de todos los caballos de la pensión y registra entregas, pero no ve bitácora, archivos ni datos de los dueños.
 - **Base de datos:** `supabase/migrations/20261217000000_pension_alimentacion.sql`. Para quitarlo: `supabase/deshacer/`.
+- **Logo del lugar**: el administrador de la pensión, rancho o hípico sube su logo desde la pantalla del lugar (carpeta pública `place-logos`).
+  Sale junto al nombre en la lista de ranchos, la Ficha, Contactos, Alimentación y la hoja QR; si no hay logo, sigue la casita 🏡.
+  Base de datos: `supabase/migrations/20261218000000_logos_lugares.sql`.
 
 ## Módulo de Eventos (en construcción)
 
