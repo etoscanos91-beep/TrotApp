@@ -21,6 +21,8 @@ bitácora (veterinario, herraje, vacunas, desparasitación), pendientes y contro
 - **Invitaciones:** el dueño crea un enlace único por persona y lo comparte por WhatsApp.
 - **Equipo y administradores:** el dueño marca quién del equipo "puede administrar" (editar la ficha,
   invitar o quitar gente, borrar archivos). Solo el dueño decide quién administra y solo él borra el caballo.
+- **Dejar de ver un caballo:** al final de la Ficha, el dueño tiene "Eliminar caballo" (borra todo, también fotos y archivos)
+  y quien es parte del equipo tiene "Salir del equipo" (el caballo deja de aparecerle; la información no se borra).
 - **Archivos:** recetas, radiografías y estudios por caballo, en una carpeta privada de Supabase (`horse-docs`).
 - **Contactos:** la pestaña Contactos junta a toda la gente que trabaja con tus caballos (con su WhatsApp).
 - **Ranchos:** cada caballo puede tener su rancho o pensión; en Caballos se ven agrupados por lugar.
