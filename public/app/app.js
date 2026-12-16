@@ -402,6 +402,24 @@
     return pend.length ? '<span class="tag green">' + pend.length + ' al día</span>' : '<span class="tag">Sin pendientes</span>';
   }
 
+  // Pendientes "guardados" detrás de un botón tipo notificación (se abre y se cierra al picarle)
+  function pendNotif(pend, withHorse) {
+    var late = pend.filter(function (p) { return diffDays(today(), p.date) < 0; }).length;
+    return '<button class="btn ghost small place-notif" id="toggle-pend" aria-expanded="false">🔔 Pendientes' +
+      (late ? ' <span class="tag red">' + late + (late === 1 ? ' vencido' : ' vencidos') + '</span>' : '') +
+      ' <span class="muted small">' + pend.length + '</span> <span class="chev">▾</span></button>' +
+      '<div class="section" id="pend-panel" hidden>' +
+      (pend.length ? '<div class="list">' + pend.map(function (p) { return pendRow(p, withHorse); }).join('') + '</div>' : '<div class="card empty small">Sin pendientes.</div>') + '</div>';
+  }
+  function bindPendNotif() {
+    var tbtn = document.getElementById('toggle-pend'), panel = document.getElementById('pend-panel');
+    if (tbtn && panel) tbtn.onclick = function () {
+      panel.hidden = !panel.hidden;
+      tbtn.setAttribute('aria-expanded', String(!panel.hidden));
+      tbtn.querySelector('.chev').textContent = panel.hidden ? '▾' : '▴';
+    };
+  }
+
   async function viewHorses() {
     var seq = routeSeq;
     loading();
@@ -457,24 +475,14 @@
     var html = '<div class="hero-horse"><div class="avatar lg place">' + (key === '_' ? '❔' : '🏡') + '</div><div style="min-width:0"><h1>' + esc(g.name) + '</h1>' +
       '<div class="muted small">' + g.horses.length + (g.horses.length === 1 ? ' caballo' : ' caballos') + (Object.keys(owners).length ? ' · Dueños: ' + esc(Object.keys(owners).join(', ')) : '') + '</div>' +
       '</div></div>';
-    // Los pendientes van "guardados" detrás de un botón tipo notificación: primero se ven los caballos
-    var late = pend.filter(function (p) { return diffDays(today(), p.date) < 0; }).length;
-    html += '<button class="btn ghost small place-notif" id="toggle-pend" aria-expanded="false">🔔 Pendientes' +
-      (late ? ' <span class="tag red">' + late + (late === 1 ? ' vencido' : ' vencidos') + '</span>' : '') +
-      ' <span class="muted small">' + pend.length + '</span> <span class="chev">▾</span></button>';
-    html += '<div class="section" id="pend-panel" hidden>' +
-      (pend.length ? '<div class="list">' + pend.map(function (p) { return pendRow(p, true); }).join('') + '</div>' : '<div class="card empty small">Sin pendientes en este lugar.</div>') + '</div>';
+    // Los pendientes van detrás de un botón tipo notificación: primero se ven los caballos
+    html += pendNotif(pend, true);
     html += '<div class="section"><h2>🐴 Caballos</h2><div class="list">' + g.horses.map(function (h) {
       return horseRow(h, otherOwner(h) ? '<div class="sub">Dueño: ' + esc(h.owner_name) + '</div>' : '');
     }).join('') + '</div></div>';
     if (key === '_') html += '<p class="muted small" style="margin-top:14px">Para mover un caballo a un rancho, abre su ficha, toca <b>Editar</b> y escribe el rancho o pensión.</p>';
     shell({ seq: seq, back: '#/caballos', title: g.name }, html);
-    var tbtn = document.getElementById('toggle-pend'), panel = document.getElementById('pend-panel');
-    if (tbtn && panel) tbtn.onclick = function () {
-      panel.hidden = !panel.hidden;
-      tbtn.setAttribute('aria-expanded', String(!panel.hidden));
-      tbtn.querySelector('.chev').textContent = panel.hidden ? '▾' : '▴';
-    };
+    bindPendNotif();
   }
 
   // ---------- Vistas: ficha del caballo ----------
@@ -510,6 +518,8 @@
     var seq = routeSeq;
     loading();
     var h = await getHorse(id);
+    // El personal de la pensión no ve la ficha completa: lo mandamos a la vista del caballo en su pensión (ahí ve la dieta)
+    if (!h && window.TrotPension) { var st = await window.TrotPension.feedStable(id); if (st) { go('/pension/' + st + '/caballo/' + id); return; } }
     if (!h) { shell({ seq: seq,  back: '#/caballos', title: 'Caballo' }, '<div class="card empty">No encontramos este caballo o no tienes acceso.</div>'); return; }
     var acc = await myAccess(h);
     var isOwner = acc.isOwner, canManage = acc.canManage;
@@ -523,7 +533,9 @@
       var transfer = canManage ? (await q(sb.from('horse_members').select('display_name').eq('horse_id', h.id).eq('transfer_ownership', true)))[0] : null;
       if (transfer) html += '<div class="notice" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>👑 <strong>' + esc(transfer.display_name || 'El dueño') + '</strong> aún no se une a TrotApp.</span><a class="btn small" href="#/caballo/' + h.id + '/compartir">Compartir con el dueño</a></div>';
       html += '<a class="btn block" href="#/caballo/' + h.id + '/registrar">+ Registrar algo</a>';
-      html += '<div class="section"><h2>📅 Pendientes</h2>' + (pend.length ? '<div class="list">' + pend.map(function (p) { return pendRow(p, false); }).join('') + '</div>' : '<div class="card empty small">Sin pendientes.</div>') + '</div>';
+      html += pendNotif(pend, false);
+      // Resumen de la alimentación: solo aparece si la pensión te deja verla (mismas reglas que la pestaña Alimentación)
+      if (window.TrotPension) html += await window.TrotPension.feedSummary(h.id);
       html += '<div class="section"><h2>🪪 Identidad</h2><div class="kv">' +
         (h.owner_name ? '<div class="full"><b>Dueño</b><span>' + esc(h.owner_name) + (transfer ? ' · aún no se une' : '') + '</span></div>' : '') +
         (h.place_name ? '<div class="full"><b>Rancho o pensión</b><span>' + esc(h.place_name) + '</span></div>' : '') +
@@ -555,6 +567,7 @@
         if (del) del.onclick = function () { deleteHorse(h); };
         var leave = document.getElementById('leaveHorseFicha');
         if (leave) leave.onclick = function () { leaveTeam(h, acc.memberId); };
+        bindPendNotif();
       };
     }
 

@@ -460,8 +460,29 @@
     return path;
   }
 
+  // ---------- Alimentación en la Ficha del caballo ----------
+  // Resumen de la dieta para la Ficha del caballo. Si no tienes permiso de verla, no se muestra nada.
+  async function feedSummary(hid) {
+    try {
+      var info = await feedInfo(hid);
+      if (!info) return '';
+      var diet = (await T().q(T().sb.from('horse_diets').select('*').eq('horse_id', hid).maybeSingle())) || {};
+      return '<div class="section card"><div class="section-head"><h2>🥕 Alimentación</h2><a class="btn small ghost" href="#/caballo/' + hid + '/alimentacion">Ver todo</a></div>' +
+        (info.stable_name ? '<p class="muted small" style="margin:0">🏡 ' + esc(info.stable_name) + '</p>' : '') + dietList(diet) + '</div>';
+    } catch (e) {
+      if (e === T().STALE) throw e;
+      return ''; // si falla, la ficha se muestra igual sin la alimentación
+    }
+  }
+  // ¿Este caballo está en una pensión donde puedo ver su alimentación? Regresa el id de la pensión
+  async function feedStable(hid) {
+    try { var info = await feedInfo(hid); return info && info.stable_id; } catch (e) { if (e === T().STALE) throw e; return null; }
+  }
+
   // ---------- Enrutador del módulo ----------
   window.TrotPension = {
+    feedSummary: feedSummary,
+    feedStable: feedStable,
     handles: function (parts) {
       return parts[0] === 'pensiones' || (parts[0] === 'pension' && !!parts[1]) || (parts[0] === 'unirme' && !!parts[1]);
     },
