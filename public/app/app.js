@@ -456,14 +456,25 @@
     g.horses.forEach(function (h) { if (otherOwner(h)) owners[h.owner_name] = 1; });
     var html = '<div class="hero-horse"><div class="avatar lg place">' + (key === '_' ? '❔' : '🏡') + '</div><div style="min-width:0"><h1>' + esc(g.name) + '</h1>' +
       '<div class="muted small">' + g.horses.length + (g.horses.length === 1 ? ' caballo' : ' caballos') + (Object.keys(owners).length ? ' · Dueños: ' + esc(Object.keys(owners).join(', ')) : '') + '</div>' +
-      '<div class="badges">' + pendSummary(pend) + '</div></div></div>';
-    html += '<div class="section"><div class="section-head"><h2>📅 Pendientes</h2><span class="muted small">' + pend.length + '</span></div>' +
+      '</div></div>';
+    // Los pendientes van "guardados" detrás de un botón tipo notificación: primero se ven los caballos
+    var late = pend.filter(function (p) { return diffDays(today(), p.date) < 0; }).length;
+    html += '<button class="btn ghost small place-notif" id="toggle-pend" aria-expanded="false">🔔 Pendientes' +
+      (late ? ' <span class="tag red">' + late + (late === 1 ? ' vencido' : ' vencidos') + '</span>' : '') +
+      ' <span class="muted small">' + pend.length + '</span> <span class="chev">▾</span></button>';
+    html += '<div class="section" id="pend-panel" hidden>' +
       (pend.length ? '<div class="list">' + pend.map(function (p) { return pendRow(p, true); }).join('') + '</div>' : '<div class="card empty small">Sin pendientes en este lugar.</div>') + '</div>';
     html += '<div class="section"><h2>🐴 Caballos</h2><div class="list">' + g.horses.map(function (h) {
       return horseRow(h, otherOwner(h) ? '<div class="sub">Dueño: ' + esc(h.owner_name) + '</div>' : '');
     }).join('') + '</div></div>';
     if (key === '_') html += '<p class="muted small" style="margin-top:14px">Para mover un caballo a un rancho, abre su ficha, toca <b>Editar</b> y escribe el rancho o pensión.</p>';
     shell({ seq: seq, back: '#/caballos', title: g.name }, html);
+    var tbtn = document.getElementById('toggle-pend'), panel = document.getElementById('pend-panel');
+    if (tbtn && panel) tbtn.onclick = function () {
+      panel.hidden = !panel.hidden;
+      tbtn.setAttribute('aria-expanded', String(!panel.hidden));
+      tbtn.querySelector('.chev').textContent = panel.hidden ? '▾' : '▴';
+    };
   }
 
   // ---------- Vistas: ficha del caballo ----------
