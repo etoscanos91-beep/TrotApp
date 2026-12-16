@@ -238,7 +238,48 @@
 
   // ---------- Plantillas ----------
   function avatar(h, big) {
-    return '<div class="avatar' + (big ? ' lg' : '') + '">' + (h.photo_url ? '<img src="' + esc(h.photo_url) + '" alt="">' : '🐴') + '</div>';
+    return '<div class="avatar' + (big ? ' lg' : '') + '">' + (h.photo_url ? '<img src="' + esc(h.photo_url) + '" alt=""' + photoStyle(h) + '>' : '🐴') + '</div>';
+  }
+  // Encuadre de la foto: punto de enfoque (photo_x, photo_y en %) y zoom (photo_zoom, de 1 a 3)
+  function framing(h) {
+    return { photo_x: h.photo_x == null ? 50 : +h.photo_x, photo_y: h.photo_y == null ? 50 : +h.photo_y, photo_zoom: +h.photo_zoom || 1 };
+  }
+  function photoCss(f) {
+    return 'object-position:' + f.photo_x + '% ' + f.photo_y + '%;transform:scale(' + f.photo_zoom + ');transform-origin:' + f.photo_x + '% ' + f.photo_y + '%';
+  }
+  function photoStyle(h) {
+    var f = framing(h);
+    return f.photo_x === 50 && f.photo_y === 50 && f.photo_zoom === 1 ? '' : ' style="' + photoCss(f) + '"';
+  }
+  // Acomodar la foto: se arrastra con el dedo o el mouse y se acerca con la barra.
+  // Pinta dentro de "box" y regresa { get(): encuadre, setUrl(url): cambia la foto y la centra }
+  function photoFramer(box, url, start) {
+    var f = framing(start || {});
+    box.innerHTML = '<div class="framer"><div class="avatar framer-view"><img alt="" draggable="false"></div>' +
+      '<div class="framer-tools"><label class="small">🔍 Acercar<input type="range" min="1" max="3" step="0.05"></label>' +
+      '<button type="button" class="btn small ghost">Centrar</button>' +
+      '<p class="muted small" style="margin:0">Arrastra la foto para acomodarla. Así se verá en la ficha y en las listas.</p></div></div>';
+    var view = box.querySelector('.framer-view'), img = view.querySelector('img'), zoom = box.querySelector('input[type=range]');
+    function paint() { img.setAttribute('style', photoCss(f)); zoom.value = f.photo_zoom; }
+    function setUrl(u) { box.classList.toggle('hidden', !u); if (u) img.src = u; }
+    var drag = null;
+    view.onpointerdown = function (ev) { drag = { x: ev.clientX, y: ev.clientY, fx: f.photo_x, fy: f.photo_y }; view.setPointerCapture(ev.pointerId); ev.preventDefault(); };
+    view.onpointermove = function (ev) {
+      if (!drag) return;
+      var w = view.clientWidth || 1;
+      // Mover hacia la derecha muestra lo que está a la izquierda (el enfoque baja)
+      f.photo_x = Math.round(Math.max(0, Math.min(100, drag.fx - (ev.clientX - drag.x) / w * 100 / f.photo_zoom)));
+      f.photo_y = Math.round(Math.max(0, Math.min(100, drag.fy - (ev.clientY - drag.y) / w * 100 / f.photo_zoom)));
+      paint();
+    };
+    view.onpointerup = view.onpointercancel = function () { drag = null; };
+    zoom.oninput = function () { f.photo_zoom = Math.round(parseFloat(zoom.value) * 100) / 100; paint(); };
+    box.querySelector('button').onclick = function () { f = framing({}); paint(); };
+    setUrl(url); paint();
+    return {
+      get: function () { return { photo_x: f.photo_x, photo_y: f.photo_y, photo_zoom: f.photo_zoom }; },
+      setUrl: function (u) { f = framing({}); setUrl(u); paint(); }
+    };
   }
   function horseSub(h) {
     return [h.sex && SEX[h.sex], h.breed, h.color, age(h.birth_date)].filter(Boolean).join(' · ');
@@ -970,7 +1011,7 @@
       return '<div class="field"><label>' + label + (opts.req ? '' : ' <span class="opt">opcional</span>') + '</label><input name="' + name + '" type="' + (opts.type || 'text') + '" maxlength="' + (opts.max || 80) + '" value="' + esc(h[name] || '') + '" placeholder="' + esc(opts.ph || '') + '"' + (opts.req ? ' required' : '') + '></div>';
     }
     var html = '<form id="horseForm"><div id="err"></div>' +
-      '<div class="field"><label>Foto <span class="opt">opcional</span></label><div style="display:flex;gap:12px;align-items:center">' + avatar(h) + '<input type="file" name="photo" accept="image/*"></div></div>' +
+      '<div class="field"><label>Foto <span class="opt">opcional</span></label><div id="framer"></div><input type="file" name="photo" accept="image/*"></div>' +
       (!id ? '<fieldset><legend>¿Cuál es tu papel con este caballo?</legend>' +
         '<div class="field"><select name="creator_role">' +
         ['dueno', 'veterinario', 'herrero', 'caballerango', 'pension', 'hipico', 'entrenador', 'administrador'].map(function (k) {
@@ -1002,6 +1043,8 @@
     shell({ seq: seq,  back: id ? '#/caballo/' + id : '#/caballos', title: id ? 'Editar ' + h.name : 'Nuevo caballo' }, html);
 
     var form = document.getElementById('horseForm');
+    var framer = photoFramer(document.getElementById('framer'), h.photo_url, h);
+    form.photo.onchange = function () { var fl = form.photo.files[0]; framer.setUrl(fl ? URL.createObjectURL(fl) : h.photo_url); };
     var ownerOther = document.getElementById('ownerOther');
     if (ownerOther) form.creator_role.onchange = function () {
       var other = form.creator_role.value !== 'dueno';
@@ -1019,6 +1062,11 @@
         markings: nul(d.markings), sire: nul(d.sire), dam: nul(d.dam), sire_sire: nul(d.sire_sire), sire_dam: nul(d.sire_dam),
         dam_sire: nul(d.dam_sire), dam_dam: nul(d.dam_dam), place_name: nul(d.place_name)
       };
+      // Encuadre: solo se manda si cambió (así lo demás funciona aunque falte correr el SQL del encuadre)
+      var fr = framer.get(), old = framing(h);
+      if (fr.photo_x !== old.photo_x || fr.photo_y !== old.photo_y || fr.photo_zoom !== old.photo_zoom) {
+        row.photo_x = fr.photo_x; row.photo_y = fr.photo_y; row.photo_zoom = fr.photo_zoom;
+      }
       var forOther = !id && d.creator_role && d.creator_role !== 'dueno';
       if (forOther) { row.owner_name = d.owner_name; row.creator_role = d.creator_role; }
       if (!id && !forOther) row.owner_name = myName();
@@ -1626,7 +1674,7 @@
     toast: toast, errMsg: errMsg, go: go, formData: formData, nul: nul, uid: uid, myName: myName,
     waNumber: waNumber, waUrl: waUrl, placeKey: placeKey, fmtSize: fmtSize, initials: initials,
     shell: shell, loading: loading, updateBell: updateBell, viewAuth: viewAuth, loadHorses: loadHorses, resizeImage: resizeImage,
-    getHorse: getHorse, myAccess: myAccess, horseHeader: horseHeader, horseTabs: horseTabs, avatar: avatar, attachPhotos: attachPhotos, copy: copy,
+    getHorse: getHorse, myAccess: myAccess, horseHeader: horseHeader, horseTabs: horseTabs, avatar: avatar, photoFramer: photoFramer, attachPhotos: attachPhotos, copy: copy,
     loadPlaces: loadPlaces, placeLogoUrl: placeLogoUrl, placeIcon: placeIcon, placeAvatar: placeAvatar,
     placeById: function (id) { return (id && placeCache.byId[id]) || null; }
   };
