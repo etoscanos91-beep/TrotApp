@@ -526,6 +526,23 @@
         '<div><small>Padre</small>' + esc(h.sire || '—') + '</div>' +
         '<div><small>Madre</small>' + esc(h.dam || '—') + '</div>' +
         '<div class="me">🐴 ' + esc(h.name) + '</div></div></div>';
+      // Opciones para dejar de ver el caballo: el dueño lo elimina, el equipo se sale
+      if (isOwner) {
+        html += '<div class="section card"><h2>🗑️ Eliminar caballo</h2>' +
+          '<p class="muted small">Si ya no lo necesitas en TrotApp, elimínalo. Se borra su ficha, bitácora, archivos y equipo para todos. No se puede deshacer.</p>' +
+          (!h.creator_role ? '<p class="muted small">¿Lo vendiste o en realidad es de otra persona? Mejor <a href="#/caballo/' + h.id + '/traspasar">traspásalo a su dueño</a> y así no se pierde su historial.</p>' : '') +
+          '<button class="btn danger block" type="button" id="delHorseFicha">Eliminar a ' + esc(h.name) + '</button></div>';
+      } else if (acc.memberId) {
+        html += '<div class="section card"><h2>🚪 Salir del equipo</h2>' +
+          '<p class="muted small">Si ya no trabajas con ' + esc(h.name) + ', sal de su equipo y dejará de aparecerte. Su información no se borra: el dueño la conserva y puede volver a invitarte.</p>' +
+          '<button class="btn danger block" type="button" id="leaveHorseFicha">Salir del equipo de ' + esc(h.name) + '</button></div>';
+      }
+      after = function () {
+        var del = document.getElementById('delHorseFicha');
+        if (del) del.onclick = function () { deleteHorse(h); };
+        var leave = document.getElementById('leaveHorseFicha');
+        if (leave) leave.onclick = function () { leaveTeam(h, acc.memberId); };
+      };
     }
 
     if (tab === 'bitacora') {
@@ -696,11 +713,7 @@
           };
         });
         $app.querySelectorAll('[data-leave]').forEach(function (b) {
-          b.onclick = async function () {
-            if (!confirm('¿Salir del equipo de ' + h.name + '? Ya no podrás verlo.')) return;
-            try { await q(sb.from('horse_members').delete().eq('id', b.getAttribute('data-leave'))); toast('Saliste del equipo'); go('/caballos'); }
-            catch (e) { alert(errMsg(e)); }
-          };
+          b.onclick = function () { leaveTeam(h, b.getAttribute('data-leave')); };
         });
         $app.querySelectorAll('[data-manage]').forEach(function (c) {
           c.onchange = async function () {
@@ -862,7 +875,7 @@
       '<fieldset><legend>Genealogía</legend><div class="grid2">' + inp('sire', 'Padre') + inp('dam', 'Madre') +
       inp('sire_sire', 'Abuelo paterno') + inp('sire_dam', 'Abuela paterna') + inp('dam_sire', 'Abuelo materno') + inp('dam_dam', 'Abuela materna') + '</div></fieldset>' +
       '<button class="btn block" type="submit">' + (id ? 'Guardar cambios' : 'Guardar caballo') + '</button>' +
-      (id && acc.isOwner ? '<button class="btn danger block" type="button" id="delHorse" style="margin-top:10px">Borrar caballo</button>' : '') +
+      (id && acc.isOwner ? '<button class="btn danger block" type="button" id="delHorse" style="margin-top:10px">Eliminar caballo</button>' : '') +
       '</form>';
     shell({ seq: seq,  back: id ? '#/caballo/' + id : '#/caballos', title: id ? 'Editar ' + h.name : 'Nuevo caballo' }, html);
 
@@ -918,15 +931,30 @@
       }
     };
     var del = document.getElementById('delHorse');
-    if (del) del.onclick = async function () {
-      if (!confirm('¿Borrar a ' + h.name + ' y todo su historial? Esto no se puede deshacer.')) return;
-      try {
-        if (h.photo_path) await sb.storage.from('horse-photos').remove([h.photo_path]);
-        await q(sb.from('horses').delete().eq('id', id));
-        toast('Caballo borrado');
-        go('/caballos');
-      } catch (e) { alert(errMsg(e)); }
-    };
+    if (del) del.onclick = function () { deleteHorse(h); };
+  }
+  // Eliminar un caballo (solo el dueño): borra la ficha y, con ella, bitácora, equipo y archivos
+  async function deleteHorse(h) {
+    if (!confirm('¿Eliminar a ' + h.name + '?\n\nSe borra su ficha, bitácora, archivos y equipo para todos. Esto no se puede deshacer.')) return;
+    try {
+      // Primero borramos foto y archivos: las reglas de Supabase solo dejan borrarlos mientras el caballo existe
+      var docs = await q(sb.from('horse_documents').select('file_path').eq('horse_id', h.id));
+      if (h.photo_path) await sb.storage.from('horse-photos').remove([h.photo_path]);
+      if (docs.length) await sb.storage.from('horse-docs').remove(docs.map(function (d) { return d.file_path; }));
+      var deleted = await q(sb.from('horses').delete().eq('id', h.id).select('id'));
+      if (!deleted.length) { alert('No se pudo eliminar. Solo el dueño puede eliminar el caballo.'); return; }
+      toast('Caballo eliminado');
+      go('/caballos');
+    } catch (e) { alert(errMsg(e)); }
+  }
+  // Salir del equipo de un caballo (cualquiera que no sea el dueño)
+  async function leaveTeam(h, memberId) {
+    if (!confirm('¿Salir del equipo de ' + h.name + '?\n\nDejará de aparecerte. Su información no se borra y el dueño puede volver a invitarte.')) return;
+    try {
+      await q(sb.from('horse_members').delete().eq('id', memberId));
+      toast('Saliste del equipo de ' + h.name);
+      go('/caballos');
+    } catch (e) { alert(errMsg(e)); }
   }
   function resizeImage(file, max, quality) {
     return new Promise(function (resolve, reject) {
