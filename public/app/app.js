@@ -2,6 +2,7 @@
  * App web (sin compilación) que usa Supabase para usuarios, datos y fotos.
  * Rutas con "#": #/ (inicio), #/caballos, #/rancho/:nombre, #/caballo/:id/:pestaña, #/contactos, #/contacto/:clave,
  *                #/cuenta, #/invitacion/:token
+ *                Pensión (en pension.js): #/pensiones, #/pension/:id, #/unirme/:código, #/caballo/:id/alimentacion
  *                Eventos (en eventos.js): #/eventos, #/evento/:id … se pueden ver sin cuenta
  */
 (function () {
@@ -293,6 +294,7 @@
       '<picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img class="logo" src="/brand/logo.png" alt="TrotApp"></picture>' +
       '<p class="muted">La información de tu caballo, a la mano.</p>' +
       (sessionStorage.getItem('trotapp_invite') ? '<div class="notice">Te invitaron a un equipo. Entra o crea tu cuenta para aceptar.</div>' : '') +
+      (/^\/unirme\//.test(sessionStorage.getItem('trotapp_back') || '') ? '<div class="notice">Entra o crea tu cuenta para pedir acceso a la pensión.</div>' : '') +
       '<div class="tabs"><button data-mode="login" class="' + (mode === 'login' ? 'on' : '') + '">Entrar</button><button data-mode="signup" class="' + (mode === 'signup' ? 'on' : '') + '">Crear cuenta</button></div>' +
       (message ? '<div class="notice">' + esc(message) + '</div>' : '') +
       '<div id="err"></div>' +
@@ -343,7 +345,7 @@
     var horses = data[0], events = data[1], repros = data[2];
     var name = (state.profile && state.profile.full_name || '').split(' ')[0];
     var html = '<h1>Hola' + (name ? ', ' + esc(name) : '') + ' 👋</h1>' +
-      '<div class="quick"><a href="#/contactos">👥 Contactos</a><a href="#/eventos">🏆 Eventos</a></div>';
+      '<div class="quick"><a href="#/contactos">👥 Contactos</a><a href="#/pensiones">🏡 Pensiones</a><a href="#/eventos">🏆 Eventos</a></div>';
 
     if (!horses.length) {
       html += '<div class="card empty"><div class="big">🐴</div><h2>Aún no tienes caballos</h2>' +
@@ -477,7 +479,7 @@
     return { isOwner: false, canManage: !!(m && m.can_manage), memberId: m ? m.id : null };
   }
   function horseTabs(h, tab) {
-    var tabs = [['ficha', 'Ficha'], ['bitacora', 'Bitácora'], ['archivos', 'Archivos'], ['equipo', 'Equipo']];
+    var tabs = [['ficha', 'Ficha'], ['bitacora', 'Bitácora'], ['alimentacion', 'Alimentación'], ['archivos', 'Archivos'], ['equipo', 'Equipo']];
     if (h.sex === 'yegua') tabs.push(['reproduccion', 'Reproducción']);
     return '<div class="htabs">' + tabs.map(function (t) {
       return '<a href="#/caballo/' + h.id + (t[0] === 'ficha' ? '' : '/' + t[0]) + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</a>';
@@ -1361,6 +1363,7 @@
       '<div class="field"><label>WhatsApp <span class="opt">opcional, lo ve el equipo de tus caballos</span></label><input name="phone" type="tel" maxlength="30" value="' + esc(p.phone || '') + '" placeholder="Ej. 55 1234 5678"></div>' +
       '<p class="muted small">Correo: ' + esc(state.session.user.email) + '</p><button class="btn" type="submit">Guardar</button></form>' +
       '<a class="section card horse-row" href="#/contactos"><div class="avatar place">👥</div><div class="info"><strong>Contactos</strong><div class="sub">La gente que trabaja con tus caballos</div></div><span class="chev">›</span></a>' +
+      '<a class="section card horse-row" href="#/pensiones"><div class="avatar place">🏡</div><div class="info"><strong>Pensiones</strong><div class="sub">Dietas, entregas de alimento y personal de tu pensión</div></div><span class="chev">›</span></a>' +
       '<div class="section card"><h2>Datos de ejemplo</h2><p class="muted small">Agrega 3 caballos con historial, una yegua cargada y pendientes, ideal para hacer una demostración.</p><button class="btn ghost" id="seed">Cargar ejemplo</button></div>' +
       '<div class="section card"><h2>Instalar en tu celular</h2><p class="muted small">En el navegador de tu celular abre el menú y elige <strong>“Agregar a pantalla de inicio”</strong>. TrotApp quedará como una app más.</p></div>' +
       '<div class="section btn-row"><button class="btn danger" id="logout">Cerrar sesión</button><a class="btn ghost" href="/">Página de TrotApp</a></div>');
@@ -1429,6 +1432,11 @@
       try { return await window.TrotEventos.route(parts); }
       catch (e) { return showRouteError(e, seq); }
     }
+    // Pensión: dietas, entregas de alimento y personal (la lógica vive en pension.js)
+    if (window.TrotPension && window.TrotPension.handles(parts)) {
+      try { return await window.TrotPension.route(parts); }
+      catch (e) { return showRouteError(e, seq); }
+    }
     if (parts[0] === 'entrar') {
       // Después de entrar, regresar a donde estaba (por ejemplo, la ficha de un evento)
       if (state.session) { var back = sessionStorage.getItem('trotapp_back') || '/'; sessionStorage.removeItem('trotapp_back'); go(back); return; }
@@ -1456,6 +1464,7 @@
         if (tab === 'registro' && parts[3]) return await viewEventForm(id, null, parts[3]);
         if (tab === 'compartir') return await viewShareOwner(id);
         if (tab === 'traspasar') return await viewTransfer(id);
+        if (tab === 'alimentacion') return await window.TrotPension.viewHorseFeed(id);
         if (tab === 'registrar') return await viewPickType(id);
         if (['ficha', 'bitacora', 'archivos', 'equipo', 'reproduccion'].indexOf(tab) >= 0) return await viewHorse(id, tab);
       }
@@ -1483,7 +1492,8 @@
     esc: esc, q: q, fmt: fmt, fmtShort: fmtShort, parse: parse, toStr: toStr, today: today, addDays: addDays, diffDays: diffDays,
     toast: toast, errMsg: errMsg, go: go, formData: formData, nul: nul, uid: uid, myName: myName,
     waNumber: waNumber, waUrl: waUrl, placeKey: placeKey, fmtSize: fmtSize, initials: initials,
-    shell: shell, loading: loading, updateBell: updateBell, viewAuth: viewAuth, loadHorses: loadHorses, resizeImage: resizeImage
+    shell: shell, loading: loading, updateBell: updateBell, viewAuth: viewAuth, loadHorses: loadHorses, resizeImage: resizeImage,
+    getHorse: getHorse, myAccess: myAccess, horseHeader: horseHeader, horseTabs: horseTabs, avatar: avatar, attachPhotos: attachPhotos, copy: copy
   };
 
   window.addEventListener('unhandledrejection', function (ev) { if (ev.reason === STALE) ev.preventDefault(); });
