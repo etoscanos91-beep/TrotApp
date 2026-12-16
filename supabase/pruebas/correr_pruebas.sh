@@ -41,4 +41,11 @@ su postgres -c "psql -q trot_pruebas -f $TMP/logos_funcional.sql" 2>&1 | grep -v
 echo "== 8) Deshacer logos y volver a aplicar"
 su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/deshacer/20261218000000_logos_lugares_deshacer.sql" 2>&1 | grep -i error
 su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261218000000_logos_lugares.sql" 2>&1 | grep -i error
+echo "== 9) Foto y encuadre desde la pensión (dos veces la migración; revisa que los ERROR sean los marcados con 'falla')"
+reset; su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261219000000_foto_encuadre.sql" 2>&1 | grep -i error
+su postgres -c "psql -q trot_pruebas -f $TMP/foto_funcional.sql" 2>&1 | grep -v '^ t_as\|^------$\|^ $\|^(1 row)$\|^$'
+
+echo "== 10) Deshacer foto y volver a aplicar"
+su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/deshacer/20261219000000_foto_encuadre_deshacer.sql" 2>&1 | grep -i error
+su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261219000000_foto_encuadre.sql" 2>&1 | grep -i error
 echo "Listo"

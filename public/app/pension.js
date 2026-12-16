@@ -39,6 +39,19 @@
     (r.data || []).forEach(function (x) { if (x.signedUrl) urls[x.path] = x.signedUrl; });
     return urls;
   }
+  // Encuadre de la foto y si puedo cambiarla (la pensión no siempre puede leer la ficha del caballo)
+  async function attachFraming(list) {
+    var by = {};
+    if (!list.length) return by;
+    var r = await T().sb.rpc('horse_photo_info', { hids: list.map(function (x) { return x.horse_id; }) });
+    if (r.error) return by; // si aún no se corre el SQL de la foto, todo se ve como antes
+    (r.data || []).forEach(function (x) { by[x.horse_id] = x; });
+    list.forEach(function (x) {
+      var f = by[x.horse_id];
+      if (f) { x.photo_x = f.photo_x; x.photo_y = f.photo_y; x.photo_zoom = f.photo_zoom; x.can_change_photo = f.can_change; }
+    });
+    return by;
+  }
   function joinLink(code) { return location.origin + '/app/#/unirme/' + code; }
   function hasDiet(d) { return DIET.some(function (f) { return d && d[f[0]]; }); }
   function dietList(d) {
@@ -166,7 +179,7 @@
 
     if (tab === 'dietas') {
       var board = await t.q(t.sb.rpc('stable_board', { sid: sid }));
-      await t.attachPhotos(board);
+      await Promise.all([t.attachPhotos(board), attachFraming(board)]);
       html += '<div class="section"><div class="section-head"><h2>🥕 Qué come cada caballo</h2><span class="muted small">' + board.length + '</span></div>';
       html += board.length ? '<div class="list">' + board.map(function (b) {
         var k = b.last_kind && KINDS[b.last_kind];
@@ -330,9 +343,18 @@
       return;
     }
     if (!h) {
-      await Promise.all([t.attachPhotos([info]), t.loadPlaces()]);
+      await Promise.all([t.attachPhotos([info]), t.loadPlaces(), attachFraming([info])]);
       html += '<div class="hero-horse">' + t.avatar(info, true) + '<div style="min-width:0"><h1>' + esc(info.name) + '</h1><div class="muted small">' +
-        (info.owner_name ? 'Dueño: ' + esc(info.owner_name) : '') + '</div><div class="badges"><span class="tag">' + t.placeIcon(t.placeById(info.stable_id)) + ' ' + esc(info.stable_name || '') + '</span></div></div></div>';
+        (info.owner_name ? 'Dueño: ' + esc(info.owner_name) : '') + '</div><div class="badges"><span class="tag">' + t.placeIcon(t.placeById(info.stable_id)) + ' ' + esc(info.stable_name || '') + '</span>' +
+        (info.can_change_photo ? '<button class="btn small ghost" type="button" id="photoOpen">📷 ' + (info.photo_url ? 'Ajustar o cambiar foto' : 'Subir foto') + '</button>' : '') + '</div></div></div>';
+      // El administrador de la pensión acomoda o cambia la foto (solo la foto: no toca otros datos del dueño)
+      if (info.can_change_photo) {
+        html += '<form id="photoForm" class="card hidden" style="margin-bottom:14px"><h2>📷 Foto de ' + esc(info.name) + '</h2>' +
+          '<p class="muted small">Acomoda la foto o sube otra. ' + (info.owner_name ? esc(info.owner_name) : 'El dueño') + ' y su equipo verán el cambio. La foto anterior del dueño no se borra.</p>' +
+          '<div id="photoErr"></div><div id="framer"></div>' +
+          '<div class="field"><label>Subir otra foto <span class="opt">opcional</span></label><input type="file" name="photo" accept="image/*"></div>' +
+          '<div class="btn-row"><button class="btn" type="submit">Guardar foto</button><button class="btn ghost" type="button" id="photoCancel">Cancelar</button></div></form>';
+      }
     }
     var data = await Promise.all([
       t.q(t.sb.from('horse_diets').select('*').eq('horse_id', hid).maybeSingle()),
@@ -418,6 +440,38 @@
   function bindFeed(hid, fromStable, info, diet, logs, urls) {
     var t = T();
     function reload() { viewHorseFeed(hid, fromStable); }
+    var pf = document.getElementById('photoForm');
+    if (pf) {
+      var framer = t.photoFramer(document.getElementById('framer'), info.photo_url, info);
+      document.getElementById('photoOpen').onclick = function () { pf.classList.toggle('hidden'); };
+      document.getElementById('photoCancel').onclick = function () { reload(); };
+      pf.photo.onchange = function () { var fl = pf.photo.files[0]; framer.setUrl(fl ? URL.createObjectURL(fl) : info.photo_url); };
+      pf.onsubmit = async function (ev) {
+        ev.preventDefault();
+        var file = pf.photo.files[0], fr = framer.get(), err = document.getElementById('photoErr');
+        if (!file && !info.photo_path) { err.innerHTML = '<div class="error">Elige una foto primero.</div>'; return; }
+        var btn = pf.querySelector('button[type=submit]');
+        btn.disabled = true; btn.textContent = 'Guardando…'; err.innerHTML = '';
+        try {
+          var path = null;
+          if (file) {
+            var blob = await t.resizeImage(file, 1200);
+            path = hid + '/' + Date.now() + '.jpg';
+            var up = await t.sb.storage.from('horse-photos').upload(path, blob, { contentType: 'image/jpeg' });
+            if (up.error) throw up.error;
+          }
+          var prev = await t.q(t.sb.rpc('set_horse_photo', { hid: hid, path: path, x: fr.photo_x, y: fr.photo_y, zoom: fr.photo_zoom }));
+          // Si la foto anterior la subió la pensión, se borra; la del dueño Supabase no deja borrarla y se queda guardada
+          if (prev) await t.sb.storage.from('horse-photos').remove([prev]);
+          t.toast('Foto guardada 📷');
+          reload();
+        } catch (e) {
+          if (path) await t.sb.storage.from('horse-photos').remove([path]);
+          err.innerHTML = '<div class="error">' + esc(t.errMsg(e)) + '</div>';
+          btn.disabled = false; btn.textContent = 'Guardar foto';
+        }
+      };
+    }
     var out = document.getElementById('outStable');
     if (out) out.onclick = async function () {
       if (!confirm('¿Sacar a ' + info.name + ' de ' + info.stable_name + '? El personal de la pensión dejará de ver su dieta.')) return;
