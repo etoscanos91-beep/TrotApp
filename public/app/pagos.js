@@ -260,11 +260,12 @@
     if (ff) ff.onsubmit = async function (ev) {
       ev.preventDefault();
       var d = t.formData(ff);
-      var row = { stable_id: sid, horse_id: hid, monthly_fee: Number(d.monthly_fee), due_day: Number(d.due_day), start_month: d.start_month + '-01', notes: t.nul(d.notes) };
+      // Al cambiar solo se mandan los datos de la cuota: la pensión y el caballo no se pueden cambiar
+      var row = { monthly_fee: Number(d.monthly_fee), due_day: Number(d.due_day), start_month: d.start_month + '-01', notes: t.nul(d.notes) };
       if (ff.active) row.active = ff.active.checked;
       try {
         if (fee) await t.q(t.sb.from('stable_fees').update(row).eq('stable_id', sid).eq('horse_id', hid));
-        else await t.q(t.sb.from('stable_fees').insert(row));
+        else await t.q(t.sb.from('stable_fees').insert(Object.assign({ stable_id: sid, horse_id: hid }, row)));
         t.toast('Cuota guardada ✓'); reload();
       } catch (e) { fail(P + 'feeErr', e); }
     };
