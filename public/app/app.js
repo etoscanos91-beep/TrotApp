@@ -1142,43 +1142,62 @@
   }
 
   // ---------- Vistas: registrar ----------
+  // Caballos de las pensiones donde trabajo (o que administro): su personal también escribe en la bitácora.
+  // hid = id de un caballo → regresa solo ese (o null si no vive en una de mis pensiones)
+  async function stableLogHorses(hid) {
+    try { return await q(sb.rpc('stable_log_horses', hid ? { hid: hid } : {})); }
+    catch (e) { if (e === STALE) throw e; return []; } // si la base aún no tiene la función, la app sigue igual
+  }
   async function viewPickHorse() {
     var seq = routeSeq;
     loading();
-    var horses = await loadHorses();
-    if (horses.length === 1) { go('/caballo/' + horses[0].id + '/registrar'); return; }
+    var r = await Promise.all([loadHorses(), stableLogHorses()]);
+    var horses = r[0], mine = {};
+    horses.forEach(function (h) { mine[h.id] = 1; });
+    var fromStables = r[1].filter(function (h) { return !mine[h.id]; });
+    await attachPhotos(fromStables);
+    if (horses.length + fromStables.length === 1) { go('/caballo/' + (horses[0] || fromStables[0]).id + '/registrar'); return; }
     var html = '<h1>¿A qué caballo?</h1>' + (horses.length ? '<div class="list">' + horses.map(function (h) {
       return horseRow(h).replace('href="#/caballo/' + h.id + '"', 'href="#/caballo/' + h.id + '/registrar"');
-    }).join('') + '</div>' : '<div class="card empty">Primero <a href="#/caballos/nuevo">agrega un caballo</a>.</div>');
+    }).join('') + '</div>' : fromStables.length ? '' : '<div class="card empty">Primero <a href="#/caballos/nuevo">agrega un caballo</a>.</div>');
+    if (fromStables.length) html += '<div class="section"><h2>🏡 En la pensión donde trabajo</h2><div class="list">' + fromStables.map(function (h) {
+      return '<a class="card horse-row" href="#/caballo/' + h.id + '/registrar">' + avatar(h) +
+        '<div class="info"><strong>' + esc(h.name) + '</strong><div class="sub">' + esc(h.stable_name) + (h.owner_name ? ' · Dueño: ' + esc(h.owner_name) : '') + '</div></div><span class="chev">›</span></a>';
+    }).join('') + '</div></div>';
     shell({ seq: seq,  back: '#/', title: 'Registrar' }, html);
   }
   async function viewPickType(id) {
     var seq = routeSeq;
     loading();
-    var h = await getHorse(id);
+    var h = await getHorse(id), sh = null;
+    // El personal de la pensión no ve la ficha completa, pero sí registra en la bitácora
+    if (!h) { sh = (await stableLogHorses(id))[0]; h = sh; }
     if (!h) { go('/caballos'); return; }
     var types = ['veterinaria', 'herraje', 'vacuna', 'desparasitacion', 'entrenamiento', 'otro'];
     if (h.sex === 'yegua') types.splice(4, 0, 'reproduccion');
     var html = '<h1>¿Qué quieres registrar?</h1><p class="muted">Para ' + esc(h.name) + '</p><div class="type-grid">' +
       types.map(function (k) { return '<a href="#/caballo/' + h.id + '/registrar/' + k + '"><span>' + TYPES[k].ic + '</span>' + TYPES[k].label + '</a>'; }).join('') + '</div>';
-    if (h.sex === 'yegua') html += '<p class="small muted" style="margin-top:14px">Para cambiar si está cargada, el semental o los días de gestación, usa la pestaña <a href="#/caballo/' + h.id + '/reproduccion">Reproducción</a>.</p>';
-    shell({ seq: seq,  back: '#/caballo/' + id, title: 'Registrar' }, html);
+    if (h.sex === 'yegua' && !sh) html += '<p class="small muted" style="margin-top:14px">Para cambiar si está cargada, el semental o los días de gestación, usa la pestaña <a href="#/caballo/' + h.id + '/reproduccion">Reproducción</a>.</p>';
+    shell({ seq: seq,  back: sh ? '#/pension/' + sh.stable_id + '/caballo/' + id + '/bitacora' : '#/caballo/' + id, title: 'Registrar' }, html);
   }
   async function viewEventForm(id, type, eventId) {
     var seq = routeSeq;
     loading();
-    var h = await getHorse(id);
+    var h = await getHorse(id), sh = null;
+    // Personal de la pensión: registra sin ver la ficha completa; su registro lo ven el dueño y todo el equipo
+    if (!h) { sh = (await stableLogHorses(id))[0]; h = sh; }
     if (!h) { go('/caballos'); return; }
+    var logHome = sh ? '/pension/' + sh.stable_id + '/caballo/' + id + '/bitacora' : '/caballo/' + id + '/bitacora';
     var e = null;
     if (eventId) {
       e = await q(sb.from('horse_events').select('*').eq('id', eventId).maybeSingle());
-      if (!e) { go('/caballo/' + id + '/bitacora'); return; }
+      if (!e) { go(logHome); return; }
       type = e.type;
     }
     var t = TYPES[type];
     if (!t) { go('/caballo/' + id + '/registrar'); return; }
     var isOwner = h.owner_id === uid();
-    var canSetPerms = !e || e.created_by === uid() || isOwner;
+    var canSetPerms = !sh && (!e || e.created_by === uid() || isOwner);
     var team = [];
     if (canSetPerms) {
       var fullTeam = await q(sb.rpc('horse_team', { hid: h.id }));
@@ -1221,8 +1240,9 @@
       '<div class="btn-row" style="margin-top:8px">' + t.quick.map(function (n) { return '<button type="button" class="btn small ghost" data-quick="' + n + '">' + quickLabel(n) + '</button>'; }).join('') +
       '<button type="button" class="btn small ghost" data-quick="0">Sin fecha</button></div></div>' +
       perms +
+      (sh ? '<p class="muted small">👁️ Lo verán ' + (h.owner_name ? esc(h.owner_name) + ' (dueño)' : 'el dueño') + ', su equipo y ' + esc(sh.stable_name) + '.</p>' : '') +
       '<button class="btn block" type="submit">' + (e ? 'Guardar cambios' : 'Guardar') + '</button></form>';
-    shell({ seq: seq,  back: e ? '#/caballo/' + id + '/bitacora' : '#/caballo/' + id + '/registrar', title: e ? 'Editar registro' : 'Registrar' }, html);
+    shell({ seq: seq,  back: e ? '#' + logHome : '#/caballo/' + id + '/registrar', title: e ? 'Editar registro' : 'Registrar' }, html);
 
     var form = document.getElementById('evForm');
     form.querySelectorAll('[data-quick]').forEach(function (b) {
@@ -1268,7 +1288,7 @@
           await q(sb.from('horse_events').insert(row));
           toast('Registro guardado ✓');
         }
-        go('/caballo/' + id + '/bitacora');
+        go(logHome);
       } catch (err) {
         document.getElementById('err').innerHTML = '<div class="error">' + esc(errMsg(err)) + '</div>';
         btn.disabled = false; btn.textContent = e ? 'Guardar cambios' : 'Guardar';
@@ -1674,7 +1694,7 @@
     toast: toast, errMsg: errMsg, go: go, formData: formData, nul: nul, uid: uid, myName: myName,
     waNumber: waNumber, waUrl: waUrl, placeKey: placeKey, fmtSize: fmtSize, initials: initials,
     shell: shell, loading: loading, updateBell: updateBell, viewAuth: viewAuth, loadHorses: loadHorses, resizeImage: resizeImage,
-    getHorse: getHorse, myAccess: myAccess, horseHeader: horseHeader, horseTabs: horseTabs, avatar: avatar, photoFramer: photoFramer, attachPhotos: attachPhotos, copy: copy,
+    getHorse: getHorse, myAccess: myAccess, eventCard: eventCard, horseHeader: horseHeader, horseTabs: horseTabs, avatar: avatar, photoFramer: photoFramer, attachPhotos: attachPhotos, copy: copy,
     loadPlaces: loadPlaces, placeLogoUrl: placeLogoUrl, placeIcon: placeIcon, placeAvatar: placeAvatar,
     placeById: function (id) { return (id && placeCache.byId[id]) || null; }
   };

@@ -1,6 +1,7 @@
 /* TrotApp · Módulo de PENSIÓN: alimentación de cada caballo y personal de la pensión
  * Rutas: #/pensiones (mis pensiones) · #/pension/:id (dietas) · #/pension/:id/personal (solicitudes y bajas)
  *        #/pension/:id/caballo/:hid (alimentación de un caballo, para el personal)
+ *        #/pension/:id/caballo/:hid/bitacora (bitácora de ese caballo: el personal la ve y registra)
  *        #/caballo/:id/alimentacion (pestaña en la ficha del caballo) · #/unirme/:código (pedir entrar)
  * Usa las herramientas de app.js a través de window.Trot.
  * Datos: stables, stable_staff, horse_diets, feed_logs (ver supabase/migrations/20261217000000_pension_alimentacion.sql)
@@ -137,7 +138,7 @@
     var p = t.state.profile || {};
     t.shell({ seq: seq, back: '#/pensiones', title: 'Pensión' },
       '<form id="reqForm" class="card"><div style="text-align:center"><div style="font-size:2.6rem">🏡</div><h1>' + esc(s.name) + '</h1>' +
-      '<p class="muted">Pide acceso para ver qué darle de comer a cada caballo y registrar el alimento que llega. ' + esc(s.admin_name) + ' tiene que aprobarte.</p></div><div id="err"></div>' +
+      '<p class="muted">Pide acceso para ver qué darle de comer a cada caballo, registrar el alimento que llega y anotar en su bitácora. ' + esc(s.admin_name) + ' tiene que aprobarte.</p></div><div id="err"></div>' +
       '<div class="field"><label>Tu nombre</label><input name="name" maxlength="100" required value="' + esc(p.full_name || '') + '" placeholder="Así te verá el administrador"></div>' +
       '<div class="field"><label>WhatsApp <span class="opt">opcional</span></label><input name="phone" type="tel" maxlength="30" value="' + esc(p.phone || '') + '" placeholder="Ej. 55 1234 5678"></div>' +
       '<button class="btn block" type="submit">Pedir acceso</button></form>');
@@ -234,13 +235,13 @@
       var pending = staff.filter(function (x) { return x.status === 'pendiente'; });
       var active = staff.filter(function (x) { return x.status === 'aprobado'; });
       var link = joinLink(s.join_code);
-      var invite = 'Hola, para ver la dieta de los caballos de ' + s.name + ' descarga TrotApp, crea tu cuenta y pide acceso con este enlace: ' + link + ' (código ' + s.join_code + ')';
+      var invite = 'Hola, para ver la dieta y la bitácora de los caballos de ' + s.name + ' descarga TrotApp, crea tu cuenta y pide acceso con este enlace: ' + link + ' (código ' + s.join_code + ')';
       function person(x, buttons) {
         return '<div class="card"><div class="member"><div class="av initials">' + t.initials(x.display_name || '?') + '</div><div class="info"><strong>' + esc(x.display_name || 'Sin nombre') + '</strong>' +
           '<div class="muted small">' + (x.phone ? esc(x.phone) + ' · ' : '') + (x.status === 'aprobado' ? 'Desde ' + t.fmt(String(x.approved_at || x.requested_at).slice(0, 10)) : 'Pidió entrar ' + t.fmt(String(x.requested_at).slice(0, 10))) + '</div></div></div>' +
           '<div class="btn-row" style="margin-top:10px">' + buttons + (x.phone && t.waNumber(x.phone) ? '<a class="btn small ghost" target="_blank" rel="noopener" href="' + esc(t.waUrl(x.phone)) + '">💬 WhatsApp</a>' : '') + '</div></div>';
       }
-      html += '<div class="section card"><h2>👷 Invitar a tu personal</h2><p class="muted small">Manda este enlace al trabajador. Descarga la app, crea su cuenta y pide acceso; tú lo apruebas aquí. Verá la dieta de todos los caballos de la pensión y podrá registrar el alimento que llega. No ve la bitácora, archivos ni datos de los dueños.</p>' +
+      html += '<div class="section card"><h2>👷 Invitar a tu personal</h2><p class="muted small">Manda este enlace al trabajador. Descarga la app, crea su cuenta y pide acceso; tú lo apruebas aquí. Verá la dieta de todos los caballos de la pensión, registrará el alimento que llega y podrá escribir en su bitácora (ve lo que el equipo comparte con todos). No ve archivos ni datos de contacto de los dueños.</p>' +
         '<div style="text-align:center;margin:12px 0"><span class="muted small">Código</span><div style="font-size:2rem;font-weight:800;letter-spacing:.2em">' + esc(s.join_code) + '</div></div>' +
         '<div class="btn-row"><a class="btn small" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(invite) + '">Mandar por WhatsApp</a>' +
         '<button class="btn small ghost" id="copyLink">Copiar enlace</button><button class="btn small ghost" id="newCode">Cambiar código</button></div></div>';
@@ -347,6 +348,7 @@
       html += '<div class="hero-horse">' + t.avatar(info, true) + '<div style="min-width:0"><h1>' + esc(info.name) + '</h1><div class="muted small">' +
         (info.owner_name ? 'Dueño: ' + esc(info.owner_name) : '') + '</div><div class="badges"><span class="tag">' + t.placeIcon(t.placeById(info.stable_id)) + ' ' + esc(info.stable_name || '') + '</span>' +
         (info.can_change_photo ? '<button class="btn small ghost" type="button" id="photoOpen">📷 ' + (info.photo_url ? 'Ajustar o cambiar foto' : 'Subir foto') + '</button>' : '') + '</div></div></div>';
+      if (fromStable) html += stableHorseTabs(fromStable, hid, 'alimentacion');
       // El administrador de la pensión acomoda o cambia la foto (solo la foto: no toca otros datos del dueño)
       if (info.can_change_photo) {
         html += '<form id="photoForm" class="card hidden" style="margin-bottom:14px"><h2>📷 Foto de ' + esc(info.name) + '</h2>' +
@@ -425,6 +427,46 @@
 
     t.shell({ seq: seq, back: back, title: horseName }, html);
     bindFeed(hid, fromStable, info, diet, logs, urls);
+  }
+
+  // ---------- Bitácora de un caballo, vista desde la pensión ----------
+  // El personal ve los registros abiertos a todo el equipo (los mismos que ve el dueño) y registra lo que pasa.
+  function stableHorseTabs(sid, hid, tab) {
+    var base = '#/pension/' + sid + '/caballo/' + hid;
+    return '<div class="htabs"><a href="' + base + '" class="' + (tab === 'alimentacion' ? 'on' : '') + '">Alimentación</a>' +
+      '<a href="' + base + '/bitacora" class="' + (tab === 'bitacora' ? 'on' : '') + '">Bitácora</a></div>';
+  }
+  async function viewHorseLog(hid, sid) {
+    var t = T(), seq = t.seq();
+    t.loading();
+    var r = await Promise.all([
+      t.q(t.sb.rpc('stable_log_horses', { hid: hid })),
+      t.q(t.sb.from('horse_events').select('*').eq('horse_id', hid).order('event_date', { ascending: false }).order('created_at', { ascending: false }).limit(300)),
+      t.loadPlaces()
+    ]);
+    var h = r[0][0], evs = r[1], back = '#/pension/' + sid;
+    if (!h) {
+      t.shell({ seq: seq, back: back, title: 'Bitácora' }, '<div class="card empty"><div class="big">🔒</div><p>Este caballo ya no está en tu pensión o ya no trabajas ahí.</p></div>');
+      return;
+    }
+    h.horse_id = h.id;
+    await Promise.all([t.attachPhotos([h]), attachFraming([h])]);
+    var html = '<div class="hero-horse">' + t.avatar(h, true) + '<div style="min-width:0"><h1>' + esc(h.name) + '</h1><div class="muted small">' +
+      (h.owner_name ? 'Dueño: ' + esc(h.owner_name) : '') + '</div><div class="badges"><span class="tag">' + t.placeIcon(t.placeById(h.stable_id)) + ' ' + esc(h.stable_name) + '</span></div></div></div>' +
+      stableHorseTabs(sid, hid, 'bitacora') +
+      '<a class="btn block" href="#/caballo/' + hid + '/registrar">+ Registrar algo</a>' +
+      '<p class="muted small" style="margin:8px 0 0">Lo que registres lo verán ' + (h.owner_name ? esc(h.owner_name) + ' (dueño)' : 'el dueño') + ' y su equipo. Aquí ves los registros que el equipo comparte con todos.</p>';
+    html += '<div class="section">' + (evs.length ? '<div class="list">' + evs.map(function (e) {
+      return t.eventCard(e, { canDelete: true, isOwner: false, myMemberId: null });
+    }).join('') + '</div>' : '<div class="card empty small">Todavía no hay registros. Anota aquí lo que pase con ' + esc(h.name) + ': si cojea, si no comió, cuando vino el herrero…</div>') + '</div>';
+    t.shell({ seq: seq, back: back, title: h.name }, html);
+    $all('[data-del-event]').forEach(function (b) {
+      b.onclick = async function () {
+        if (!confirm('¿Borrar este registro?')) return;
+        try { await t.q(t.sb.from('horse_events').delete().eq('id', b.getAttribute('data-del-event'))); t.toast('Registro borrado'); viewHorseLog(hid, sid); }
+        catch (e) { alert(t.errMsg(e)); }
+      };
+    });
   }
 
   function noticeText(info, l, url) {
@@ -601,6 +643,7 @@
       if (!T().state.session) { sessionStorage.setItem('trotapp_back', '/' + parts.join('/')); T().go('/entrar'); return; }
       if (parts[0] === 'pensiones') return viewStables();
       if (parts[0] === 'unirme') return viewJoin(decodeURIComponent(parts[1]).replace(/[^0-9a-z]/gi, '').toUpperCase());
+      if (parts[0] === 'pension' && parts[2] === 'caballo' && parts[3] && parts[4] === 'bitacora') return viewHorseLog(parts[3], parts[1]);
       if (parts[0] === 'pension' && parts[2] === 'caballo' && parts[3]) return viewHorseFeed(parts[3], parts[1]);
       return viewStable(parts[1], parts[2]);
     },
