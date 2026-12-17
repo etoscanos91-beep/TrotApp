@@ -35,7 +35,12 @@ bitácora (veterinario, herraje, vacunas, desparasitación), pendientes y contro
 - **Entregas de alimento**: “Llegó alimento” y “Se acabó”, con foto de evidencia (carpeta privada `feed-photos`).
   Desde un “Se acabó”, el administrador avisa al dueño por WhatsApp con la foto.
 - **Personal**: el trabajador pide acceso con el código o enlace de la pensión; el administrador aprueba, rechaza o da de baja.
-  El personal ve la dieta de todos los caballos de la pensión y registra entregas, pero no ve bitácora, archivos ni datos de los dueños.
+  El personal ve la dieta de todos los caballos de la pensión y registra entregas, pero no ve archivos ni datos de contacto de los dueños.
+- **Bitácora del personal** (caballo → pestaña Bitácora en la vista de la pensión, o el botón + Registrar):
+  el personal aprobado y el administrador de la pensión escriben en la bitácora de los caballos que viven ahí.
+  Ven los registros abiertos a todo el equipo (no los “solo para algunos” ni los ocultos al dueño).
+  Lo que escriben lo ven el dueño y todo el equipo; no lo pueden ocultar. Solo editan o borran lo suyo.
+  Base de datos: `supabase/migrations/20261220000000_bitacora_personal_pension.sql`.
 - **Base de datos:** `supabase/migrations/20261217000000_pension_alimentacion.sql`. Para quitarlo: `supabase/deshacer/`.
 - **Logo del lugar**: el administrador de la pensión, rancho o hípico sube su logo desde la pantalla del lugar (carpeta pública `place-logos`).
   Sale junto al nombre en la lista de ranchos, la Ficha, Contactos, Alimentación y la hoja QR; si no hay logo, sigue la casita 🏡.
