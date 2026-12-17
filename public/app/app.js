@@ -441,8 +441,9 @@
     loading();
     // Los eventos se cargan al mismo tiempo que los caballos (lo que vaya saliendo se ve al entrar)
     var data = await Promise.all([loadHorses(), loadEvents(null, 400), loadRepro(),
-      window.TrotEventos ? window.TrotEventos.homeSection(6) : '']);
-    var horses = data[0], events = data[1], repros = data[2], evHtml = data[3];
+      window.TrotEventos ? window.TrotEventos.homeSection(6) : '',
+      window.TrotPagos ? window.TrotPagos.homeSection() : '']);
+    var horses = data[0], events = data[1], repros = data[2], evHtml = data[3], payHtml = data[4];
     var name = (state.profile && state.profile.full_name || '').split(' ')[0];
     var ptype = myProfileType(), prof = PROFILES[ptype] || null;
     var html = '<h1>Hola' + (name ? ', ' + esc(name) : '') + ' 👋</h1>' +
@@ -465,7 +466,8 @@
 
     // Antes aquí iban todos los pendientes; ahora van los próximos eventos.
     // Los pendientes se siguen viendo en cada caballo y en cada rancho.
-    html += evHtml;
+    // Pagos de pensión del dueño (solo aparece si alguna pensión le cobra)
+    html += payHtml + evHtml;
 
     var recent = events.slice().sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; }).slice(0, 6);
     html += '<div class="section"><div class="section-head"><h2>🔔 Novedades</h2></div>';
@@ -688,6 +690,8 @@
       html += pendNotif(pend, false);
       // Resumen de la alimentación: solo aparece si la pensión te deja verla (mismas reglas que la pestaña Alimentación)
       if (window.TrotPension) html += await window.TrotPension.feedSummary(h.id);
+      // Pagos de la pensión: solo aparece si el caballo tiene cobros y puedo verlos
+      if (window.TrotPagos) html += await window.TrotPagos.horseSummary(h.id);
       html += '<a class="btn block ghost" style="margin-top:10px" href="#/caballo/' + h.id + '/qr">🔳 QR para la caballeriza</a>';
       html += '<div class="section"><h2>🪪 Identidad</h2><div class="kv">' +
         (h.owner_name ? '<div class="full"><b>Dueño</b><span>' + esc(h.owner_name) + (transfer ? ' · aún no se une' : '') + '</span></div>' : '') +
@@ -1721,6 +1725,11 @@
     // Eventos: se pueden ver sin cuenta (la lógica vive en eventos.js)
     if (window.TrotEventos && window.TrotEventos.handles(parts)) {
       try { return await window.TrotEventos.route(parts); }
+      catch (e) { return showRouteError(e, seq); }
+    }
+    // Pagos de la pensión (la lógica vive en pagos.js)
+    if (window.TrotPagos && window.TrotPagos.handles(parts)) {
+      try { return await window.TrotPagos.route(parts); }
       catch (e) { return showRouteError(e, seq); }
     }
     // Pensión: dietas, entregas de alimento y personal (la lógica vive en pension.js)

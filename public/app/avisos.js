@@ -10,7 +10,8 @@
   var ICONS = {
     inscripcion: '🎟️', lugar_liberado: '🎉', oferta_vencida: '⌛', aprobada: '✅', rechazada: '✖️', retirada: '✖️',
     solicitud_nueva: '📝', lugar_aceptado: '🙌', evento_cancelado: '🚫', inscripciones_pausadas: '⏸️',
-    cambio_fecha: '📅', cambio_lugar: '📍'
+    cambio_fecha: '📅', cambio_lugar: '📍',
+    pago_proximo: '💳', pago_vencido: '⚠️', pago_por_confirmar: '🧾', pago_confirmado: '✅'
   };
   function ago(ts) {
     var mins = Math.round((Date.now() - new Date(ts).getTime()) / 60000);
@@ -30,7 +31,7 @@
     var html = '<div class="section-head"><h1 style="margin:0">Avisos</h1>' +
       (unread ? '<span class="tag green">' + unread + (unread === 1 ? ' nuevo' : ' nuevos') + '</span>' : '') + '</div>';
     if (!list.length) {
-      html += '<div class="card empty"><div class="big">🔔</div><p>No tienes avisos. Aquí te avisaremos de tus inscripciones, lugares liberados y cambios en los eventos.</p></div>';
+      html += '<div class="card empty"><div class="big">🔔</div><p>No tienes avisos. Aquí te avisaremos de tus inscripciones, cambios en los eventos y pagos de la pensión.</p></div>';
     } else {
       html += '<div class="list">' + list.map(function (n) {
         var inner = '<div class="ev-ic" style="background:var(--soft)">' + (ICONS[n.kind] || '🔔') + '</div>' +
