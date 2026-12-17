@@ -55,4 +55,11 @@ su postgres -c "psql -q trot_pruebas -f $TMP/bitacora_funcional.sql" 2>&1 | grep
 echo "== 12) Deshacer bitácora del personal y volver a aplicar"
 su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/deshacer/20261220000000_bitacora_personal_pension_deshacer.sql" 2>&1 | grep -i error
 su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261220000000_bitacora_personal_pension.sql" 2>&1 | grep -i error
+echo "== 13) Perfil de la cuenta (dos veces la migración; revisa que los ERROR sean los marcados con 'falla')"
+reset; su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261221000000_perfiles_cuenta.sql" 2>&1 | grep -i error
+su postgres -c "psql -q trot_pruebas -f $TMP/perfiles_funcional.sql" 2>&1 | grep -v '^ t_as\|^------$\|^ $\|^(1 row)$\|^$'
+
+echo "== 14) Deshacer perfil y volver a aplicar"
+su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/deshacer/20261221000000_perfiles_cuenta_deshacer.sql" 2>&1 | grep -i error
+su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261221000000_perfiles_cuenta.sql" 2>&1 | grep -i error
 echo "Listo"

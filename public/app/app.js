@@ -32,6 +32,28 @@
     hipico: { label: 'Hípico', ic: '🏟️' },
     entrenador: { label: 'Entrenador', ic: '🏇' }
   };
+  // Perfil de la cuenta: cómo usa cada quien TrotApp (se elige al crear la cuenta).
+  // Es solo para adaptar lo que ve; los permisos de cada caballo los da su papel en el equipo.
+  // role = papel que se propone al dar de alta un caballo
+  var PROFILES = {
+    dueno: { label: 'Dueño de caballos', ic: '🧑‍💼', desc: 'Llevo la información de mis caballos', role: 'dueno' },
+    criador: { label: 'Criador', ic: '🐣', desc: 'Yeguas, sementales, montas y potros', role: 'dueno' },
+    veterinario: { label: 'Veterinario', ic: '🩺', desc: 'Atiendo los caballos de mis clientes', role: 'veterinario', pro: true },
+    herrero: { label: 'Herrero', ic: '🔨', desc: 'Llevo los herrajes de mis clientes', role: 'herrero', pro: true },
+    entrenador: { label: 'Entrenador', ic: '🏇', desc: 'Entreno caballos (y jinetes)', role: 'entrenador', pro: true },
+    caballerango: { label: 'Caballerango', ic: '🤠', desc: 'Cuido caballos día a día', role: 'caballerango', pro: true },
+    pension: { label: 'Pensión, rancho o hípico', ic: '🏡', desc: 'Administro un lugar con caballos y personal', role: 'pension' },
+    organizador: { label: 'Organizador de eventos', ic: '🏆', desc: 'Organizo competencias, cabalgatas o cursos', role: 'dueno' },
+    otro: { label: 'Otro', ic: '🐴', desc: 'Me gustan los caballos / solo quiero conocer la app', role: 'dueno' }
+  };
+  function myProfileType() { return (state.profile && state.profile.account_type) || ''; }
+  function profilePicker(selected) {
+    return '<div class="profile-pick">' + Object.keys(PROFILES).map(function (k) {
+      var pr = PROFILES[k];
+      return '<label class="pp"><input type="radio" name="account_type" value="' + k + '" required' + (selected === k ? ' checked' : '') + '>' +
+        '<span class="pp-ic">' + pr.ic + '</span><span class="pp-tx"><b>' + pr.label + '</b><small>' + pr.desc + '</small></span></label>';
+    }).join('') + '</div>';
+  }
   // Papeles que se pueden elegir al invitar a alguien al equipo
   var TEAM_ROLES = ['veterinario', 'herrero', 'caballerango', 'pension', 'hipico', 'entrenador', 'administrador', 'dueno'];
   // Archivos por caballo
@@ -374,7 +396,8 @@
       (message ? '<div class="notice">' + esc(message) + '</div>' : '') +
       '<div id="err"></div>' +
       '<form id="authForm">' +
-      (mode === 'signup' ? '<div class="field"><label>Tu nombre</label><input name="name" required maxlength="100" placeholder="Ej. Mariana Torres" autocomplete="name"></div>' : '') +
+      (mode === 'signup' ? '<div class="field"><label>Tu nombre</label><input name="name" required maxlength="100" placeholder="Ej. Mariana Torres" autocomplete="name"></div>' +
+        '<fieldset><legend>¿Cómo usarás TrotApp?</legend><p class="muted small" style="margin-top:0">Elige lo que más te describe. Lo puedes cambiar después.</p>' + profilePicker('') + '</fieldset>' : '') +
       '<div class="field"><label>Correo</label><input name="email" type="email" required autocomplete="email" placeholder="tu@correo.com"></div>' +
       '<div class="field"><label>Contraseña</label><input name="password" type="password" required minlength="6" autocomplete="' + (mode === 'signup' ? 'new-password' : 'current-password') + '" placeholder="Mínimo 6 caracteres"></div>' +
       '<button class="btn block" type="submit">' + (mode === 'signup' ? 'Crear cuenta' : 'Entrar') + '</button>' +
@@ -394,7 +417,7 @@
         if (mode === 'signup') {
           var r = await sb.auth.signUp({
             email: f.email, password: f.password,
-            options: { data: { full_name: f.name }, emailRedirectTo: location.origin + '/app/' }
+            options: { data: { full_name: f.name, account_type: f.account_type }, emailRedirectTo: location.origin + '/app/' }
           });
           if (r.error) throw r.error;
           if (!r.data.session) {
@@ -419,13 +442,16 @@
     var data = await Promise.all([loadHorses(), loadEvents(null, 400), loadRepro()]);
     var horses = data[0], events = data[1], repros = data[2];
     var name = (state.profile && state.profile.full_name || '').split(' ')[0];
+    var ptype = myProfileType(), prof = PROFILES[ptype] || null;
     var html = '<h1>Hola' + (name ? ', ' + esc(name) : '') + ' 👋</h1>' +
-      '<div class="quick"><a href="#/contactos">👥 Contactos</a><a href="#/pensiones">🏡 Pensiones</a><a href="#/eventos">🏆 Eventos</a></div>';
+      (prof ? '<p class="muted small" style="margin:-6px 0 10px"><a href="#/cuenta" class="tag">' + prof.ic + ' ' + esc(prof.label) + '</a></p>' : '') +
+      '<div class="quick">' + homeQuickLinks(ptype) + '</div>';
 
     if (!horses.length) {
-      html += '<div class="card empty"><div class="big">🐴</div><h2>Aún no tienes caballos</h2>' +
-        '<p>Registra tu primer caballo o carga datos de ejemplo para ver cómo funciona TrotApp.</p>' +
-        '<div class="btn-row" style="justify-content:center"><a class="btn" href="#/caballos/nuevo">+ Agregar caballo</a>' +
+      var em = homeEmpty(ptype);
+      html += '<div class="card empty"><div class="big">' + em.ic + '</div><h2>' + em.title + '</h2>' +
+        '<p>' + em.text + '</p>' +
+        '<div class="btn-row" style="justify-content:center">' + em.buttons +
         '<button class="btn ghost" id="seed">Cargar ejemplo</button></div></div>';
       shell({ seq: seq,  nav: 'home' }, html);
       document.getElementById('seed').onclick = seedDemo;
@@ -448,9 +474,58 @@
     }).join('') + '</div>' : '<div class="card empty small">Aquí verás lo que registre tu equipo.</div>';
     html += '</div>';
 
-    html += '<div class="section"><div class="section-head"><h2>🐴 Mis caballos</h2><a href="#/caballos/nuevo" class="btn small ghost">+ Agregar</a></div>' +
+    // Criador: sus yeguas y cómo va cada una, a la vista
+    if (ptype === 'criador') {
+      var reproBy = {};
+      repros.forEach(function (r) { reproBy[r.horse_id] = r; });
+      var mares = horses.filter(function (h) { return h.sex === 'yegua'; });
+      html += '<div class="section"><div class="section-head"><h2>🐣 Yeguas</h2><span class="muted small">' + mares.length + '</span></div>';
+      html += mares.length ? '<div class="list">' + mares.map(function (h) {
+        var st = REPRO[(reproBy[h.id] || {}).status];
+        return '<a class="card horse-row" href="#/caballo/' + h.id + '/reproduccion">' + avatar(h) +
+          '<div class="info"><strong>' + esc(h.name) + '</strong><div class="sub">' + (st ? '<span class="tag ' + st.cls + '">' + st.label + '</span>' : '<span class="tag">Sin registrar</span>') + '</div></div><span class="chev">›</span></a>';
+      }).join('') + '</div>' : '<div class="card empty small">Cuando agregues una yegua, aquí verás si está vacía, servida o cargada.</div>';
+      html += '</div>';
+    }
+
+    html += '<div class="section"><div class="section-head"><h2>🐴 ' + (prof && prof.pro ? 'Caballos que atiendo' : 'Mis caballos') + '</h2><a href="#/caballos/nuevo" class="btn small ghost">+ Agregar</a></div>' +
       '<div class="list">' + horses.map(function (h) { return horseRow(h); }).join('') + '</div></div>';
     shell({ seq: seq,  nav: 'home' }, html);
+  }
+
+  // Accesos rápidos del inicio: primero lo que más usa cada perfil
+  function homeQuickLinks(ptype) {
+    var L = {
+      contactos: '<a href="#/contactos">👥 ' + (PROFILES[ptype] && PROFILES[ptype].pro ? 'Mis clientes' : 'Contactos') + '</a>',
+      pensiones: '<a href="#/pensiones">🏡 ' + (ptype === 'pension' ? 'Mi pensión' : 'Pensiones') + '</a>',
+      eventos: '<a href="#/eventos">🏆 Eventos</a>',
+      organizar: '<a href="#/organizar">📣 Organizar evento</a>',
+      registrar: '<a href="#/registrar">✍️ Registrar visita</a>'
+    };
+    var order = ptype === 'pension' ? ['pensiones', 'contactos', 'eventos']
+      : ptype === 'organizador' ? ['organizar', 'eventos', 'contactos']
+      : PROFILES[ptype] && PROFILES[ptype].pro ? ['registrar', 'contactos', 'pensiones', 'eventos']
+      : ['contactos', 'pensiones', 'eventos'];
+    return order.map(function (k) { return L[k]; }).join('');
+  }
+  // Pantalla de inicio sin caballos: el mensaje cambia según el perfil
+  function homeEmpty(ptype) {
+    var add = '<a class="btn" href="#/caballos/nuevo">+ Agregar caballo</a>';
+    var pr = PROFILES[ptype];
+    if (pr && pr.pro) return { ic: pr.ic, title: 'Aún no tienes caballos que atiendas',
+      text: 'Cuando un dueño te invite al equipo de su caballo, aparecerá aquí. También puedes dar de alta el caballo de un cliente y después invitar al dueño.',
+      buttons: '<a class="btn" href="#/caballos/nuevo">+ Caballo de un cliente</a>' };
+    if (ptype === 'pension') return { ic: '🏡', title: 'Empieza con tu pensión',
+      text: 'Crea tu pensión para llevar las dietas, las entregas de alimento y a tu personal. Luego agrega los caballos que viven ahí.',
+      buttons: '<a class="btn" href="#/pensiones">🏡 Crear mi pensión</a>' + add.replace('class="btn"', 'class="btn ghost"') };
+    if (ptype === 'organizador') return { ic: '🏆', title: 'Publica tu primer evento',
+      text: 'Crea tu convocatoria con categorías y cupos, y recibe inscripciones con lista de espera.',
+      buttons: '<a class="btn" href="#/organizar">📣 Organizar evento</a>' };
+    if (ptype === 'criador') return { ic: '🐣', title: 'Aún no tienes caballos',
+      text: 'Registra tus yeguas y sementales para llevar celos, servicios, preñeces y potros.',
+      buttons: add };
+    return { ic: '🐴', title: 'Aún no tienes caballos',
+      text: 'Registra tu primer caballo o carga datos de ejemplo para ver cómo funciona TrotApp.', buttons: add };
   }
 
   // "Míos" = soy el dueño y no lo registré para otra persona (en ese caso creator_role guarda mi papel)
@@ -1015,7 +1090,8 @@
       (!id ? '<fieldset><legend>¿Cuál es tu papel con este caballo?</legend>' +
         '<div class="field"><select name="creator_role">' +
         ['dueno', 'veterinario', 'herrero', 'caballerango', 'pension', 'hipico', 'entrenador', 'administrador'].map(function (k) {
-          return '<option value="' + k + '">' + ROLES[k].ic + ' ' + (k === 'dueno' ? 'Soy el dueño' : ROLES[k].label) + '</option>';
+          var mine = (PROFILES[myProfileType()] || PROFILES.dueno).role;
+          return '<option value="' + k + '"' + (k === mine ? ' selected' : '') + '>' + ROLES[k].ic + ' ' + (k === 'dueno' ? 'Soy el dueño' : ROLES[k].label) + '</option>';
         }).join('') + '</select></div>' +
         '<div id="ownerOther" class="hidden"><p class="small" style="margin-top:0"><b>¿Quién es el dueño?</b></p><div class="grid2">' +
         '<div class="field"><label>Nombre del dueño</label><input name="owner_name" maxlength="100" placeholder="Ej. Mariana Torres"></div>' +
@@ -1051,6 +1127,7 @@
       ownerOther.classList.toggle('hidden', !other);
       form.owner_name.required = other;
     };
+    if (ownerOther) form.creator_role.onchange(); // el papel ya viene elegido según el perfil de la cuenta
     form.onsubmit = async function (ev) {
       ev.preventDefault();
       var d = formData(form);
@@ -1542,6 +1619,26 @@
     };
   }
 
+  async function saveProfileType(type) {
+    state.profile = await q(sb.from('profiles').update({ account_type: type }).eq('id', uid()).select().single());
+  }
+  function viewPickProfile() {
+    var seq = routeSeq;
+    shell({ seq: seq, nav: 'home' },
+      '<h1>¿Cómo usas TrotApp?</h1><p class="muted">Así te mostramos primero lo que más te sirve. Lo puedes cambiar cuando quieras en Cuenta.</p>' +
+      '<div id="err"></div><form id="pickProfile">' + profilePicker('') +
+      '<button class="btn block" type="submit">Continuar</button></form>' +
+      '<p style="text-align:center"><button class="btn ghost small" id="skipProfile">Ahora no</button></p>');
+    document.getElementById('pickProfile').onsubmit = async function (ev) {
+      ev.preventDefault();
+      var btn = ev.target.querySelector('button[type=submit]');
+      btn.disabled = true;
+      try { await saveProfileType(formData(ev.target).account_type); toast('¡Listo!'); route(); }
+      catch (e) { document.getElementById('err').innerHTML = '<div class="error">' + esc(errMsg(e)) + '</div>'; btn.disabled = false; }
+    };
+    document.getElementById('skipProfile').onclick = function () { sessionStorage.setItem('trotapp_skip_profile', '1'); route(); };
+  }
+
   // ---------- Vistas: cuenta ----------
   function viewAccount() {
     var seq = routeSeq;
@@ -1550,6 +1647,9 @@
       '<h1>Tu cuenta</h1>' +
       '<form id="profileForm" class="card"><div class="field"><label>Tu nombre</label><input name="full_name" maxlength="100" value="' + esc(p.full_name || '') + '" placeholder="Así te verá tu equipo"></div>' +
       '<div class="field"><label>WhatsApp <span class="opt">opcional, lo ve el equipo de tus caballos</span></label><input name="phone" type="tel" maxlength="30" value="' + esc(p.phone || '') + '" placeholder="Ej. 55 1234 5678"></div>' +
+      ('account_type' in p ? '<div class="field"><label>¿Cómo usas TrotApp?</label><select name="account_type"><option value="">Elige uno…</option>' +
+        Object.keys(PROFILES).map(function (k) { return '<option value="' + k + '"' + (p.account_type === k ? ' selected' : '') + '>' + PROFILES[k].ic + ' ' + PROFILES[k].label + '</option>'; }).join('') +
+        '</select></div>' : '') +
       '<p class="muted small">Correo: ' + esc(state.session.user.email) + '</p><button class="btn" type="submit">Guardar</button></form>' +
       '<a class="section card horse-row" href="#/contactos"><div class="avatar place">👥</div><div class="info"><strong>Contactos</strong><div class="sub">La gente que trabaja con tus caballos</div></div><span class="chev">›</span></a>' +
       '<a class="section card horse-row" href="#/pensiones"><div class="avatar place">🏡</div><div class="info"><strong>Pensiones</strong><div class="sub">Dietas, entregas de alimento y personal de tu pensión</div></div><span class="chev">›</span></a>' +
@@ -1560,7 +1660,9 @@
       ev.preventDefault();
       var d = formData(ev.target);
       try {
-        state.profile = await q(sb.from('profiles').update({ full_name: nul(d.full_name), phone: nul(d.phone) }).eq('id', uid()).select().single());
+        var row = { full_name: nul(d.full_name), phone: nul(d.phone) };
+        if ('account_type' in p && d.account_type) row.account_type = d.account_type;
+        state.profile = await q(sb.from('profiles').update(row).eq('id', uid()).select().single());
         toast('Datos guardados');
       } catch (e) { alert(errMsg(e)); }
     };
@@ -1647,6 +1749,13 @@
     var pending = sessionStorage.getItem('trotapp_invite');
     if (pending && parts[0] !== 'invitacion') { go('/invitacion/' + pending); return; }
 
+    // Cuentas que ya existían antes de los perfiles: les preguntamos una vez cómo usan TrotApp.
+    // (Si la base de datos aún no tiene la columna account_type, no se pregunta.)
+    if (state.profile && 'account_type' in state.profile && !state.profile.account_type &&
+        !sessionStorage.getItem('trotapp_skip_profile') && parts[0] !== 'cuenta' && parts[0] !== 'invitacion') {
+      return viewPickProfile();
+    }
+
     try {
       if (!parts.length) return await viewHome();
       if (parts[0] === 'caballos' && parts[1] === 'nuevo') return await viewHorseForm(null);
@@ -1688,7 +1797,7 @@
 
   // Herramientas compartidas con otros módulos (eventos.js) para no duplicar código
   window.Trot = {
-    sb: sb, state: state, STALE: STALE, MONTHS: MONTHS, ROLES: ROLES,
+    sb: sb, state: state, STALE: STALE, MONTHS: MONTHS, ROLES: ROLES, PROFILES: PROFILES, myProfileType: myProfileType,
     seq: function () { return routeSeq; },
     esc: esc, q: q, fmt: fmt, fmtShort: fmtShort, parse: parse, toStr: toStr, today: today, addDays: addDays, diffDays: diffDays,
     toast: toast, errMsg: errMsg, go: go, formData: formData, nul: nul, uid: uid, myName: myName,
