@@ -290,6 +290,11 @@ a.tag { text-decoration: none; }
 .ev-grid { display: grid; gap: 14px; margin-top: 16px; grid-template-columns: 1fr; }
 @media (min-width: 600px) { .ev-grid { grid-template-columns: 1fr 1fr; } }
 .ev-empty { grid-column: 1 / -1; }
+/* Tira de eventos del Inicio: se desliza de lado en el celular */
+.ev-strip { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; margin: 0 -16px; padding: 2px 16px 8px; scrollbar-width: thin; }
+.ev-strip .ev-card { flex: 0 0 78%; max-width: 300px; scroll-snap-align: start; }
+.ev-strip .ev-card:hover { transform: none; }
+.ev-strip .ev-poster { aspect-ratio: 2 / 1; }
 .ev-card { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; text-decoration: none; color: inherit; transition: transform .15s, box-shadow .15s; }
 .ev-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px var(--shadow); }
 .ev-card-body { padding: 12px 14px 14px; display: grid; gap: 2px; }

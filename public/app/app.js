@@ -439,8 +439,10 @@
   async function viewHome() {
     var seq = routeSeq;
     loading();
-    var data = await Promise.all([loadHorses(), loadEvents(null, 400), loadRepro()]);
-    var horses = data[0], events = data[1], repros = data[2];
+    // Los eventos se cargan al mismo tiempo que los caballos (lo que vaya saliendo se ve al entrar)
+    var data = await Promise.all([loadHorses(), loadEvents(null, 400), loadRepro(),
+      window.TrotEventos ? window.TrotEventos.homeSection(6) : '']);
+    var horses = data[0], events = data[1], repros = data[2], evHtml = data[3];
     var name = (state.profile && state.profile.full_name || '').split(' ')[0];
     var ptype = myProfileType(), prof = PROFILES[ptype] || null;
     var html = '<h1>Hola' + (name ? ', ' + esc(name) : '') + ' 👋</h1>' +
@@ -452,20 +454,18 @@
       html += '<div class="card empty"><div class="big">' + em.ic + '</div><h2>' + em.title + '</h2>' +
         '<p>' + em.text + '</p>' +
         '<div class="btn-row" style="justify-content:center">' + em.buttons +
-        '<button class="btn ghost" id="seed">Cargar ejemplo</button></div></div>';
+        '<button class="btn ghost" id="seed">Cargar ejemplo</button></div></div>' + evHtml;
       shell({ seq: seq,  nav: 'home' }, html);
       document.getElementById('seed').onclick = seedDemo;
       return;
     }
 
-    var pend = pendings(horses, events, repros);
     var horseById = {};
     horses.forEach(function (h) { horseById[h.id] = h; });
 
-    html += '<div class="section"><div class="section-head"><h2>📅 Pendientes</h2><span class="muted small">' + pend.length + '</span></div>';
-    html += pend.length ? '<div class="list">' + pend.slice(0, 8).map(function (p) { return pendRow(p, true); }).join('') + '</div>'
-      : '<div class="card empty small">No hay pendientes. Al registrar un herraje, vacuna o visita, pon la “próxima fecha” y aparecerá aquí.</div>';
-    html += '</div>';
+    // Antes aquí iban todos los pendientes; ahora van los próximos eventos.
+    // Los pendientes se siguen viendo en cada caballo y en cada rancho.
+    html += evHtml;
 
     var recent = events.slice().sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; }).slice(0, 6);
     html += '<div class="section"><div class="section-head"><h2>🔔 Novedades</h2></div>';
