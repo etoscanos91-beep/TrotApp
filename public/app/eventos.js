@@ -90,7 +90,7 @@
   async function loadUpcoming() {
     // Eventos que no han terminado (los borradores solo los ve su organizador y aquí no se muestran)
     return T().q(T().sb.from('ev_events')
-      .select('id, title, discipline_id, poster_path, start_date, end_date, city, state, region, venue_name, lat, lng, status, registration_closes_at,' +
+      .select('id, title, discipline_id, poster_path, start_date, end_date, city, state, region, venue_name, lat, lng, status, registration_closes_at, published_at,' +
               ' ev_organizers(name), ev_categories(price, opens_at, closes_at)')
       .in('status', ['publicado', 'pausado', 'cerrado', 'cancelado'])
       .gte('end_date', T().today())
@@ -432,6 +432,36 @@
       (x.is_me ? ' <span class="tag green">Tú</span>' : '') + '</li>';
   }
 
+  // ---------- Sección "Próximos eventos" del Inicio ----------
+  // Devuelve el HTML con los siguientes eventos (los más cercanos primero), en una tira que se desliza de lado.
+  // Si algo falla, regresa '' para que el Inicio cargue de todos modos.
+  async function homeSection(max) {
+    try {
+      var data = await Promise.all([loadUpcoming(), loadDisciplines()]);
+      var discById = {};
+      data[1].forEach(function (d) { discById[d.id] = d; });
+      var list = data[0].filter(function (e) { return e.status !== 'cancelado'; }).slice(0, max || 6);
+      var weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+      var html = '<div class="section"><div class="section-head"><h2>🏆 Próximos eventos</h2><a href="#/eventos" class="btn small ghost">Ver todos</a></div>';
+      if (!list.length) {
+        return html + '<div class="card empty small">Por ahora no hay eventos publicados. Cuando alguien publique uno, lo verás aquí. ' +
+          '<a href="#/organizar">¿Organizas uno?</a></div></div>';
+      }
+      html += '<div class="ev-strip">' + list.map(function (e) {
+        var card = eventCardHtml(e, discById);
+        // Etiqueta "Nuevo" para lo publicado en la última semana
+        if (e.published_at && new Date(e.published_at).getTime() > weekAgo) {
+          card = card.replace('<div class="badges">', '<div class="badges"><span class="tag copper">Nuevo</span>');
+        }
+        return card;
+      }).join('') + '</div></div>';
+      return html;
+    } catch (err) {
+      console.warn('No se pudieron cargar los eventos del inicio', err);
+      return '';
+    }
+  }
+
   // ---------- Enrutador del módulo ----------
   window.TrotEventos = {
     handles: function (parts) {
@@ -448,6 +478,7 @@
       if (parts[0] === 'organizar') return window.TrotOrganizar.route(parts.slice(1));
       T().go('/eventos');
     },
+    homeSection: homeSection,
     // Herramientas para eventos-organizar.js
     util: { mediaUrl: mediaUrl, dateRange: dateRange, fmtDateTime: fmtDateTime, money: money, regState: regState, loadDisciplines: loadDisciplines, MEDIA_BUCKET: MEDIA_BUCKET, TZ: TZ }
   };
