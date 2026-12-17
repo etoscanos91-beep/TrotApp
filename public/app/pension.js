@@ -1,5 +1,6 @@
 /* TrotApp · Módulo de PENSIÓN: alimentación de cada caballo y personal de la pensión
  * Rutas: #/pensiones (mis pensiones) · #/pension/:id (dietas) · #/pension/:id/personal (solicitudes y bajas)
+ *        #/pension/:id/cobros (cuotas y pagos de cada caballo; la arma pagos.js)
  *        #/pension/:id/caballo/:hid (alimentación de un caballo, para el personal)
  *        #/pension/:id/caballo/:hid/bitacora (bitácora de ese caballo: el personal la ve y registra)
  *        #/caballo/:id/alimentacion (pestaña en la ficha del caballo) · #/unirme/:código (pedir entrar)
@@ -164,7 +165,7 @@
       t.shell({ seq: seq, back: '#/pensiones', title: 'Pensión' }, '<div class="card empty"><div class="big">🔒</div><p>' + (s ? 'Tu solicitud aún no está aprobada.' : 'Ya no tienes acceso a esta pensión.') + '</p></div>');
       return;
     }
-    tab = s.is_admin && tab === 'personal' ? 'personal' : 'dietas';
+    tab = s.is_admin && (tab === 'personal' || tab === 'cobros') ? tab : 'dietas';
     var html = '<div class="hero-horse">' + t.placeAvatar(place, true) + '<div style="min-width:0"><h1>' + esc(s.name) + '</h1>' +
       '<div class="muted small">' + (PLACE_KINDS[place.kind] ? PLACE_KINDS[place.kind] + ' · ' : '') + s.horses + (s.horses === 1 ? ' caballo' : ' caballos') + (s.is_admin ? ' · Tú administras' : ' · Administra ' + esc(s.admin_name)) + '</div>' +
       // Solo el administrador cambia el logo y el tipo de lugar
@@ -175,6 +176,7 @@
         '</div>' : '') +
       '</div></div>';
     if (s.is_admin) html += '<div class="htabs"><a href="#/pension/' + sid + '" class="' + (tab === 'dietas' ? 'on' : '') + '">Dietas</a>' +
+      '<a href="#/pension/' + sid + '/cobros" class="' + (tab === 'cobros' ? 'on' : '') + '">💳 Cobros</a>' +
       '<a href="#/pension/' + sid + '/personal" class="' + (tab === 'personal' ? 'on' : '') + '">Personal' + (s.pending ? ' (' + s.pending + ')' : '') + '</a></div>';
     var after;
 
@@ -228,6 +230,12 @@
           catch (e) { alert(t.errMsg(e)); }
         };
       };
+    }
+
+    // Cobros: cuota de cada caballo, lo que deben y pagos (la lógica vive en pagos.js)
+    if (tab === 'cobros') {
+      var cob = window.TrotPagos ? await window.TrotPagos.stableSection(sid) : { html: '' };
+      html += cob.html;
     }
 
     if (tab === 'personal') {

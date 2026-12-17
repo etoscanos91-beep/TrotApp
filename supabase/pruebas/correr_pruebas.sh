@@ -62,4 +62,11 @@ su postgres -c "psql -q trot_pruebas -f $TMP/perfiles_funcional.sql" 2>&1 | grep
 echo "== 14) Deshacer perfil y volver a aplicar"
 su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/deshacer/20261221000000_perfiles_cuenta_deshacer.sql" 2>&1 | grep -i error
 su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261221000000_perfiles_cuenta.sql" 2>&1 | grep -i error
+echo "== 15) Pagos de la pensión (dos veces la migración; revisa que los ERROR sean los marcados con 'falla')"
+reset; su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261222000000_pagos_pension.sql" 2>&1 | grep -i error
+su postgres -c "psql -q trot_pruebas -f $TMP/pagos_funcional.sql" 2>&1 | grep -v '^ t_as\|^------$\|^ $\|^(1 row)$\|^$'
+
+echo "== 16) Deshacer pagos y volver a aplicar"
+su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/deshacer/20261222000000_pagos_pension_deshacer.sql" 2>&1 | grep -i error
+su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261222000000_pagos_pension.sql" 2>&1 | grep -i error
 echo "Listo"
