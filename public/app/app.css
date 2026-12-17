@@ -390,3 +390,14 @@ small.muted { display: block; margin-top: 4px; font-size: .8rem; }
   .qr-help { font-size: 14pt; }
   .qr-url { font-size: 8pt; }
 }
+
+/* Perfil de la cuenta (al crear cuenta y en "¿Cómo usas TrotApp?") */
+.profile-pick { display: grid; gap: 8px; margin-bottom: 14px; }
+.profile-pick .pp { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); cursor: pointer; }
+.profile-pick .pp input { position: absolute; opacity: 0; pointer-events: none; }
+.profile-pick .pp-ic { font-size: 1.5rem; width: 32px; text-align: center; flex: none; }
+.profile-pick .pp-tx { display: flex; flex-direction: column; line-height: 1.25; }
+.profile-pick .pp-tx small { color: var(--muted); font-size: .8rem; }
+.profile-pick .pp:has(input:checked) { border-color: var(--forest); background: var(--soft); box-shadow: 0 0 0 1px var(--forest); }
+.profile-pick .pp:has(input:focus-visible) { outline: 2px solid var(--forest); outline-offset: 2px; }
+@media (min-width: 560px) { .profile-pick { grid-template-columns: 1fr 1fr; } }

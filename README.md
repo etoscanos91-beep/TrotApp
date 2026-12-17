@@ -46,6 +46,18 @@ bitácora (veterinario, herraje, vacunas, desparasitación), pendientes y contro
   Sale junto al nombre en la lista de ranchos, la Ficha, Contactos, Alimentación y la hoja QR; si no hay logo, sigue la casita 🏡.
   Base de datos: `supabase/migrations/20261218000000_logos_lugares.sql`.
 
+## Perfiles de cuenta
+
+- **Al crear la cuenta** cada persona elige cómo usa TrotApp: dueño, criador, veterinario, herrero, entrenador,
+  caballerango, pensión/rancho/hípico, organizador de eventos u otro. Se cambia en **Cuenta**.
+- Las cuentas que ya existían ven una pantalla “¿Cómo usas TrotApp?” la primera vez (pueden decir “Ahora no”).
+- **Qué cambia por perfil:** el orden de los accesos del inicio, el mensaje cuando aún no hay caballos,
+  “Caballos que atiendo” para veterinarios, herreros, entrenadores y caballerangos, la lista de yeguas con su estado
+  para criadores, y el papel que ya viene elegido al dar de alta un caballo.
+- Es solo una etiqueta: **no da ni quita permisos** (eso lo sigue decidiendo el papel en el equipo de cada caballo).
+  Servirá más adelante para planes distintos por perfil.
+- Base de datos: `supabase/migrations/20261221000000_perfiles_cuenta.sql`. Para quitarlo: `supabase/deshacer/`.
+
 ## Módulo de Eventos (en construcción)
 
 Agenda y competencias ecuestres: descubrir eventos, publicar convocatorias, inscribirse con cupos y lista de espera.
