@@ -344,7 +344,7 @@
     var logged = !!state.session;
     var top = opts.back
       ? '<button class="back" onclick="history.length > 1 ? history.back() : (location.hash = \'' + esc(opts.back) + '\')" aria-label="Regresar">‹</button><div class="title">' + esc(opts.title || '') + '</div>'
-      : '<a class="brand" href="#/"><picture><source srcset="/brand/head-dark.png" media="(prefers-color-scheme: dark)"><img src="/brand/head.png" alt=""></picture>TrotApp</a><div class="title"></div>';
+      : '<a class="brand" href="#/"><picture><source srcset="/brand/head-dark.png?v=3" media="(prefers-color-scheme: dark)"><img src="/brand/head.png?v=3" alt=""></picture>TrotApp</a><div class="title"></div>';
     $app.innerHTML =
       '<header class="topbar"><div class="wrap">' + top + (opts.action || '') +
       (logged ? '<a class="bell" href="#/avisos" aria-label="Avisos">🔔<span id="bellCount" class="hidden"></span></a>' : '') +
@@ -353,7 +353,7 @@
       (logged
         ? '<nav class="bottom"><div class="wrap">' +
           '<a href="#/" class="' + (nav === 'home' ? 'on' : '') + '"><span>🏠</span>Inicio</a>' +
-          '<a href="#/caballos" class="' + (nav === 'horses' ? 'on' : '') + '"><span>🐴</span>Caballos</a>' +
+          '<a href="#/caballos" class="' + (nav === 'horses' ? 'on' : '') + '"><span class="ic-img"><picture><source srcset="/brand/head-dark.png?v=3" media="(prefers-color-scheme: dark)"><img src="/brand/head.png?v=3" alt=""></picture></span>Caballos</a>' +
           '<a href="#/registrar" class="plus"><span>+</span>Registrar</a>' +
           '<a href="#/eventos" class="' + (nav === 'events' ? 'on' : '') + '"><span>🏆</span>Eventos</a>' +
           '<a href="#/cuenta" class="' + (nav === 'account' ? 'on' : '') + '"><span>👤</span>Cuenta</a>' +
@@ -387,7 +387,7 @@
     mode = mode || 'login';
     $app.innerHTML =
       '<div class="auth"><div class="card">' +
-      '<picture><source srcset="/brand/logo-dark.png" media="(prefers-color-scheme: dark)"><img class="logo" src="/brand/logo.png" alt="TrotApp"></picture>' +
+      '<picture><source srcset="/brand/logo-dark.png?v=3" media="(prefers-color-scheme: dark)"><img class="logo" src="/brand/logo.png?v=3" alt="TrotApp"></picture>' +
       '<p class="muted">La información de tu caballo, a la mano.</p>' +
       (sessionStorage.getItem('trotapp_invite') ? '<div class="notice">Te invitaron a un equipo. Entra o crea tu cuenta para aceptar.</div>' : '') +
       (/^\/unirme\//.test(sessionStorage.getItem('trotapp_back') || '') ? '<div class="notice">Entra o crea tu cuenta para pedir acceso a la pensión.</div>' : '') +
@@ -1055,7 +1055,7 @@
     var html =
       '<p class="muted small no-print">Imprime esta hoja y pégala en la caballeriza de ' + esc(h.name) + '. Quien la escanee con la cámara del celular abrirá su ficha en TrotApp. Solo verá la información quien sea parte de su equipo o del personal de su pensión.</p>' +
       '<div class="qr-sheet">' +
-      '<img class="qr-logo" src="/brand/logo.png" alt="TrotApp">' +
+      '<img class="qr-logo" src="/brand/logo.png?v=3" alt="TrotApp">' +
       '<h1 class="qr-name">' + esc(h.name) + '</h1>' +
       (h.place_name ? '<div class="qr-place">' + placeIcon(placeOf(h), 'qr-place-logo') + ' <span>' + esc(h.place_name) + '</span></div>' : '') +
       '<div class="qr-code">' + qrSvg(url) + '</div>' +
