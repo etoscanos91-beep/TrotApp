@@ -41,6 +41,11 @@ bitácora (veterinario, herraje, vacunas, desparasitación), pendientes y contro
   Ven los registros abiertos a todo el equipo (no los “solo para algunos” ni los ocultos al dueño).
   Lo que escriben lo ven el dueño y todo el equipo; no lo pueden ocultar. Solo editan o borran lo suyo.
   Base de datos: `supabase/migrations/20261220000000_bitacora_personal_pension.sql`.
+- **Inicio del personal**: quien trabaja en una pensión (caballerango) ve en su Inicio la pensión y qué come cada caballo;
+  en Caballos aparecen en “En la pensión donde trabajo”. Ya no hay “Cargar ejemplo” en el Inicio (solo en Cuenta, con confirmación).
+- **El personal cambia la dieta**: botón ✏️ Cambiar en la alimentación de cada caballo, con “¿Quién lo pidió o por qué?”.
+  El administrador recibe un aviso 🔔 y todos ven el historial “🕓 Cambios a la dieta”. El personal no puede ocultar la dieta al dueño.
+  Base de datos: `supabase/migrations/20261223000000_dieta_personal.sql`.
 - **Base de datos:** `supabase/migrations/20261217000000_pension_alimentacion.sql`. Para quitarlo: `supabase/deshacer/`.
 - **Logo del lugar**: el administrador de la pensión, rancho o hípico sube su logo desde la pantalla del lugar (carpeta pública `place-logos`).
   Sale junto al nombre en la lista de ranchos, la Ficha, Contactos, Alimentación y la hoja QR; si no hay logo, sigue la casita 🏡.
