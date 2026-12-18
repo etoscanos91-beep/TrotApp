@@ -356,6 +356,7 @@
         '<div class="ev-top"><strong>' + t.esc(c.name) + '</strong><span class="tag ' + (state === 'open' ? 'green' : state === 'soon' ? 'amber' : 'gray') + '">' + t.esc(when) + '</span></div>' +
         '<div class="muted small">' + t.esc(info.join(' · ')) + '</div>' +
         (c.requirements ? '<p class="small pre" style="margin:8px 0 0">' + t.esc(c.requirements) + '</p>' : '') +
+        needsLine(c) +
         slots.map(function (s) {
           var k = countBySlot[s.id] || { occupied: 0, waiting: 0, capacity: s.capacity };
           var pct = Math.min(100, Math.round(100 * k.occupied / Math.max(1, s.capacity)));
@@ -376,6 +377,21 @@
         }).join('') +
         '</div>';
     }).join('') + '</div></div>';
+
+    // Rol de competencia (solo los grupos con horarios publicados)
+    var sched = [];
+    try { var rs = await t.sb.rpc('ev_public_schedule', { p_event: id }); sched = rs.data || []; } catch (er) { sched = []; }
+    if (sched.length) {
+      var byCat = {};
+      sched.forEach(function (x) { (byCat[x.category_name] = byCat[x.category_name] || []).push(x); });
+      html += '<div class="section card ev-schedule"><h2>🗓️ Rol de competencia</h2>' + Object.keys(byCat).map(function (k) {
+        return '<h3 style="margin:12px 0 6px">' + t.esc(k) + '</h3><table><thead><tr><th>Grupo</th><th>Hora</th><th>#</th><th>Participante</th></tr></thead><tbody>' +
+          byCat[k].map(function (x) {
+            return '<tr class="' + (x.is_mine ? 'me' : '') + '"><td>' + t.esc(x.draw_group || '') + '</td><td>' + t.esc(x.draw_time ? fmtDateTime(x.draw_time) : '') + '</td><td>' + (x.draw_order || '') + '</td>' +
+              '<td>' + t.esc(x.display_name) + (x.horse_name ? ' <span class="muted">· ' + t.esc(x.horse_name) + '</span>' : '') + '</td></tr>';
+          }).join('') + '</tbody></table>';
+      }).join('') + '</div>';
+    }
 
     // Organizador
     html += '<div class="section card"><h2>Organiza</h2><div class="contact"><div class="member"><div class="av initials">' + t.initials(org.name || e.contact_name) + '</div>' +
@@ -406,17 +422,29 @@
       };
     }
   }
+  function needsDocs(c) { return (c.doc_requirements || []).length > 0 || c.payment_mode === 'comprobante'; }
+  // "Pide: foto del registro, fotos del caballo (4), comprobante de pago"
+  function needsLine(c) {
+    if (!needsDocs(c)) return '';
+    var items = (c.doc_requirements || []).map(function (r) { return r.label + (r.min > 1 ? ' (' + r.min + ')' : ''); });
+    if (c.payment_mode === 'comprobante') items.push('comprobante de pago');
+    return '<div class="ev-needs">📋 Se inscribe en la app. Pide: ' + T().esc(items.join(', ')) + '</div>';
+  }
   // Botón para inscribirse a un cupo (o lo que ya tengo en él)
   function joinButton(e, c, s, state, full, list) {
     var t = T();
-    var mine = list.filter(function (x) { return x.is_me; })[0];
+    var mineAll = list.filter(function (x) { return x.is_me; });
+    var mine = mineAll[0];
+    var docs = needsDocs(c);
+    var href = '#/evento/' + e.id + '/inscribirme/' + s.id;
     if (mine) {
-      var lbl = { confirmada: '✅ Estás inscrito', pendiente: '⏳ Esperando aprobación', ofrecida: '🎉 Tienes un lugar ofrecido', en_espera: '⏳ Lugar ' + mine.wait_position + ' en la lista de espera' }[mine.status];
-      return '<div class="ev-join"><a class="tag ' + (mine.status === 'confirmada' ? 'green' : mine.status === 'ofrecida' ? 'sky' : 'amber') + '" href="#/mis-eventos">' + lbl + ' ›</a></div>';
+      var lbl = { confirmada: '✅ Estás inscrito', pendiente: docs ? '📋 Ver mi inscripción' : '⏳ Esperando aprobación', ofrecida: '🎉 Tienes un lugar ofrecido', en_espera: '⏳ Lugar ' + mine.wait_position + ' en la lista de espera' }[mine.status];
+      if (mineAll.length > 1) lbl = '✅ Tienes ' + mineAll.length + ' inscripciones aquí';
+      return '<div class="ev-join"><a class="tag ' + (mine.status === 'confirmada' ? 'green' : mine.status === 'ofrecida' ? 'sky' : 'amber') + '" href="#/mis-eventos">' + lbl + ' ›</a>' +
+        (docs && state === 'open' ? ' <a class="btn ghost small" href="' + href + '">+ Inscribir otro caballo</a>' : '') + '</div>';
     }
     if (state !== 'open') return '';
-    var label = full ? 'Entrar a la lista de espera' : (c.approval_mode === 'manual' ? 'Solicitar lugar' : 'Inscribirme');
-    var href = '#/evento/' + e.id + '/inscribirme/' + s.id;
+    var label = full ? 'Entrar a la lista de espera' : docs ? 'Inscribir mi caballo' : (c.approval_mode === 'manual' ? 'Solicitar lugar' : 'Inscribirme');
     if (!t.state.session) {
       return '<div class="ev-join"><a class="btn small' + (full ? ' ghost' : '') + '" href="#/entrar" data-back="' + t.esc(href.slice(1)) + '">' + label + '</a> <span class="muted small">Necesitas una cuenta gratis</span></div>';
     }
@@ -465,7 +493,7 @@
   // ---------- Enrutador del módulo ----------
   window.TrotEventos = {
     handles: function (parts) {
-      return parts[0] === 'eventos' || (parts[0] === 'evento' && !!parts[1]) || parts[0] === 'organizar' || parts[0] === 'mis-eventos' || parts[0] === 'avisos';
+      return parts[0] === 'eventos' || (parts[0] === 'evento' && !!parts[1]) || parts[0] === 'organizar' || parts[0] === 'mis-eventos' || parts[0] === 'avisos' || (parts[0] === 'inscripcion' && !!parts[1]);
     },
     route: async function (parts) {
       if (parts[0] === 'eventos') return viewDiscover();
@@ -474,6 +502,7 @@
       if (!T().state.session) { sessionStorage.setItem('trotapp_back', '/' + parts.join('/')); T().go('/entrar'); return; }
       if (parts[0] === 'evento' && parts[2] === 'inscribirme' && parts[3]) return window.TrotInscripcion.viewRegister(parts[1], parts[3]);
       if (parts[0] === 'mis-eventos') return window.TrotInscripcion.viewMine();
+      if (parts[0] === 'inscripcion') return window.TrotExpediente.viewEntry(parts[1]);
       if (parts[0] === 'avisos') return window.TrotAvisos.viewNotices();
       if (parts[0] === 'organizar') return window.TrotOrganizar.route(parts.slice(1));
       T().go('/eventos');

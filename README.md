@@ -97,4 +97,15 @@ Agenda y competencias ecuestres: descubrir eventos, publicar convocatorias, insc
 - **Organizadores:** cualquiera crea su perfil y publica de inmediato. Para bloquear a alguien:
   Table Editor → `ev_organizers` → `approved` = false. Para volver a pedir aprobación a los nuevos,
   corre `supabase/deshacer/20261216000000_eventos_organizadores_libres_deshacer.sql`.
+- **Inscripción con requisitos y pago** (por ejemplo un caladero que pide registro, 4 fotos del caballo y el pago de la entrada):
+  - En cada grupo el organizador elige qué fotos o documentos pide (Requisitos y pago) y si se paga subiendo el comprobante.
+    Si pide algo, la aprobación es manual siempre.
+  - Quien inscribe aparta su lugar y sube todo desde su celular (`#/inscripcion/<id>`, lo arma `public/app/eventos-expediente.js`),
+    luego lo manda a revisión. El organizador aprueba o pide corrección marcando los archivos que no sirven.
+  - Al aprobar: queda confirmada con folio (TA-000123), pago marcado y constancia para imprimir.
+  - Si el caballo está en TrotApp y lo inscribe otra persona (jinete, arrendador), **el dueño ve la inscripción y recibe los mismos avisos**.
+  - Grupos y horarios: el organizador asigna grupo, hora y orden y los publica; les llega un aviso y salen en el “Rol de competencia” del evento.
+  - Preparado para cobrar en línea más adelante: cada inscripción guarda su monto y una columna de comisión (`platform_fee`).
+  - Base de datos: `supabase/migrations/20261224000000_eventos_expediente.sql` (carpeta privada `event-entry-docs`).
+    Si algún día vuelves a correr `eventos_mvp.sql`, corre este después. Para quitarlo: `supabase/deshacer/`.
 - **Pruebas:** `bash supabase/pruebas/correr_pruebas.sh` corre todo en un Postgres local (incluye 50 inscripciones simultáneas).
