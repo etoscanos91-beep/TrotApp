@@ -239,6 +239,27 @@
     .role .ic .ti { width: 56%; height: 56%; }
     .nav-login { display: inline-flex; align-items: center; gap: 6px; }
     .rowline { justify-content: flex-start; gap: 8px; } .rowline .tag { margin-left: auto; }
+
+    /* ===== Menú ☰ de la página (las 3 rayitas, arriba a la derecha) ===== */
+    .mn-btn { width: 42px; height: 42px; border-radius: 11px; border: 1px solid var(--line); background: #fff; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; flex: none; padding: 0; }
+    .mn-btn span { display: block; width: 18px; height: 2px; border-radius: 2px; background: var(--ink); }
+    .mn-wrap { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+    .mn-shade { position: absolute; inset: 0; background: rgba(20,22,25,.45); opacity: 0; transition: opacity .2s; }
+    .mn-panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(340px, 88vw); background: var(--bg); box-shadow: -8px 0 30px rgba(0,0,0,.18); transform: translateX(100%); transition: transform .22s ease; overflow-y: auto; padding: 18px 14px 28px; }
+    .mn-wrap.open { pointer-events: auto; } .mn-wrap.open .mn-shade { opacity: 1; } .mn-wrap.open .mn-panel { transform: none; }
+    body.mn-lock { overflow: hidden; }
+    @media (prefers-reduced-motion: reduce) { .mn-shade, .mn-panel { transition: none; } }
+    .mn-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .mn-top img { height: 40px; width: auto; display: block; }
+    .mn-close { width: 38px; height: 38px; border: 0; border-radius: 10px; background: var(--soft); font-size: 1rem; cursor: pointer; color: var(--ink); }
+    .mn-sec { padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .mn-sec:last-child { border-bottom: 0; }
+    .mn-sec h3 { font-family: inherit; font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 8px 8px 4px; }
+    .mn-link { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-radius: 10px; color: var(--ink); text-decoration: none; font-weight: 600; }
+    .mn-link:hover { background: var(--mint); color: var(--green-dark); }
+    .mn-panel .btn { display: flex; width: 100%; justify-content: center; text-align: center; margin-top: 10px; }
+    .mn-note { font-size: .88rem; color: var(--muted); margin: 6px 8px 0; }
+    @media (max-width: 400px) { .nav-login { padding: 10px 8px; } }
   </style>
 </head>
 <body>
@@ -255,9 +276,35 @@
     <div style="display:flex;gap:8px;align-items:center">
       <a href="/app/" class="nav-login">👤 Iniciar sesión</a>
       <a href="#unete" class="btn nav-cta">Acceso anticipado</a>
+      <button class="mn-btn" id="mnBtn" aria-label="Abrir menú" aria-expanded="false" aria-controls="mnDrawer"><span></span><span></span><span></span></button>
     </div>
   </div>
 </nav>
+
+<!-- Menú ☰: se abre con las 3 rayitas de arriba -->
+<div class="mn-wrap" id="mnDrawer" aria-hidden="true">
+  <div class="mn-shade" data-mn-close></div>
+  <aside class="mn-panel" role="dialog" aria-modal="true" aria-label="Menú">
+    <div class="mn-top"><img src="/brand/logo.png?v=3" alt="TrotApp"><button class="mn-close" data-mn-close aria-label="Cerrar menú">✕</button></div>
+    <div class="mn-sec">
+      <h3>Usa TrotApp</h3>
+      <a class="mn-link" href="/app/">👤 Iniciar sesión</a>
+      <a class="mn-link" href="/app/#/crear-cuenta">➕ Crear cuenta gratis</a>
+      <a class="mn-link" href="/app/#/eventos">🏆 Ver eventos (sin cuenta)</a>
+      <p class="mn-note">¿Solo te gustan los caballos? Entra a los eventos sin registrarte.</p>
+    </div>
+    <div class="mn-sec">
+      <h3>Conoce TrotApp</h3>
+      <a class="mn-link" href="#historia">🐴 Historia</a>
+      <a class="mn-link" href="#problemas">💡 Problemas que resuelve</a>
+      <a class="mn-link" href="#funciones">📋 Funciones</a>
+      <a class="mn-link" href="#preguntas">❓ Preguntas frecuentes</a>
+    </div>
+    <div class="mn-sec">
+      <a class="btn" href="#unete">Acceso anticipado</a>
+    </div>
+  </aside>
+</div>
 
 <!-- HERO -->
 <header class="hero">
@@ -634,7 +681,23 @@
   <div class="wrap"><span>© 2026 TrotApp</span><span>Hecho con cariño para los caballos</span></div>
 </footer>
 
-<script src="/iconos.js?v=1"></script>
+<script src="/iconos.js?v=2"></script>
+<script>
+  // Menú ☰: abrir y cerrar (con la tecla Esc, tocando afuera o al elegir una opción)
+  (function () {
+    var d = document.getElementById('mnDrawer'), b = document.getElementById('mnBtn');
+    function set(open) {
+      d.classList.toggle('open', open);
+      d.setAttribute('aria-hidden', String(!open));
+      b.setAttribute('aria-expanded', String(open));
+      document.body.classList.toggle('mn-lock', open);
+      if (open) d.querySelector('.mn-close').focus(); else b.focus();
+    }
+    b.onclick = function () { set(true); };
+    d.addEventListener('click', function (ev) { if (ev.target.closest('[data-mn-close], a')) set(false); });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && d.classList.contains('open')) set(false); });
+  })();
+</script>
 <script>
   // Calendario de ejemplo: diciembre 2026 (empieza en martes)
   (function () {
