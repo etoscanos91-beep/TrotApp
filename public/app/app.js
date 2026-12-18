@@ -44,7 +44,7 @@
     caballerango: { label: 'Caballerango', ic: '🤠', desc: 'Cuido caballos día a día', role: 'caballerango', pro: true },
     pension: { label: 'Pensión, rancho o hípico', ic: '🏡', desc: 'Administro un lugar con caballos y personal', role: 'pension' },
     organizador: { label: 'Organizador de eventos', ic: '🏆', desc: 'Organizo competencias, cabalgatas o cursos', role: 'dueno' },
-    otro: { label: 'Otro', ic: '🐴', desc: 'Me gustan los caballos / solo quiero conocer la app', role: 'dueno' }
+    otro: { label: 'Aficionado', ic: '🐴', desc: 'Me gustan los caballos: veo eventos y conozco la app', role: 'dueno' }
   };
   function myProfileType() { return (state.profile && state.profile.account_type) || ''; }
   function profilePicker(selected) {
@@ -348,6 +348,7 @@
     $app.innerHTML =
       '<header class="topbar"><div class="wrap">' + top + (opts.action || '') +
       (logged ? '<a class="bell" href="#/avisos" aria-label="Avisos">🔔<span id="bellCount" class="hidden"></span></a>' : '') +
+      (window.TrotMenu ? window.TrotMenu.button() : '') +
       '</div></header>' +
       '<main><div class="wrap">' + content + '</div></main>' +
       (logged
@@ -511,6 +512,7 @@
     };
     var order = ptype === 'pension' ? ['pensiones', 'contactos', 'eventos']
       : ptype === 'organizador' ? ['organizar', 'eventos', 'contactos']
+      : ptype === 'otro' ? ['eventos', 'contactos', 'pensiones']
       : PROFILES[ptype] && PROFILES[ptype].pro ? ['registrar', 'contactos', 'pensiones', 'eventos']
       : ['contactos', 'pensiones', 'eventos'];
     return order.map(function (k) { return L[k]; }).join('');
@@ -528,6 +530,9 @@
     if (ptype === 'organizador') return { ic: '🏆', title: 'Publica tu primer evento',
       text: 'Crea tu convocatoria con categorías y cupos, y recibe inscripciones con lista de espera.',
       buttons: '<a class="btn" href="#/organizar">📣 Organizar evento</a>' };
+    if (ptype === 'otro') return { ic: '🏆', title: 'Bienvenido a TrotApp',
+      text: 'Descubre competencias, cabalgatas y cursos cerca de ti. Si un día tienes caballo, aquí llevas su bitácora, pendientes y equipo.',
+      buttons: '<a class="btn" href="#/eventos">🏆 Ver eventos</a>' + add.replace('class="btn"', 'class="btn ghost"') };
     if (ptype === 'criador') return { ic: '🐣', title: 'Aún no tienes caballos',
       text: 'Registra tus yeguas y sementales para llevar celos, servicios, preñeces y potros.',
       buttons: add };
@@ -1672,8 +1677,8 @@
       '<p class="muted small">Correo: ' + esc(state.session.user.email) + '</p><button class="btn" type="submit">Guardar</button></form>' +
       '<a class="section card horse-row" href="#/contactos"><div class="avatar place">👥</div><div class="info"><strong>Contactos</strong><div class="sub">La gente que trabaja con tus caballos</div></div><span class="chev">›</span></a>' +
       '<a class="section card horse-row" href="#/pensiones"><div class="avatar place">🏡</div><div class="info"><strong>Pensiones</strong><div class="sub">Dietas, entregas de alimento y personal de tu pensión</div></div><span class="chev">›</span></a>' +
-      '<div class="section card"><h2>Datos de ejemplo</h2><p class="muted small">Solo para hacer una demostración: agrega a tu cuenta 3 caballos inventados (Canela del Valle, Relámpago y Trueno) con historial. Después puedes eliminarlos desde su ficha.</p><button class="btn ghost" id="seed">Cargar ejemplo</button></div>' +
-      '<div class="section card"><h2>Instalar en tu celular</h2><p class="muted small">En el navegador de tu celular abre el menú y elige <strong>“Agregar a pantalla de inicio”</strong>. TrotApp quedará como una app más.</p></div>' +
+      '<a class="section card horse-row" href="#/reportes"><div class="avatar place">📊</div><div class="info"><strong>Reportes</strong><div class="sub">Resumen de cada mes para imprimir o mandar</div></div><span class="chev">›</span></a>' +
+      '<a class="section card horse-row" href="#/configuracion"><div class="avatar place">⚙️</div><div class="info"><strong>Configuración</strong><div class="sub">Contraseña, instalar en el celular y datos de ejemplo</div></div><span class="chev">›</span></a>' +
       '<div class="section btn-row"><button class="btn danger" id="logout">Cerrar sesión</button><a class="btn ghost" href="/">Página de TrotApp</a></div>');
     document.getElementById('profileForm').onsubmit = async function (ev) {
       ev.preventDefault();
@@ -1685,7 +1690,6 @@
         toast('Datos guardados');
       } catch (e) { alert(errMsg(e)); }
     };
-    document.getElementById('seed').onclick = seedDemo;
     document.getElementById('logout').onclick = async function () { await sb.auth.signOut(); };
   }
 
@@ -1753,6 +1757,7 @@
       try { return await window.TrotPension.route(parts); }
       catch (e) { return showRouteError(e, seq); }
     }
+    if (parts[0] === 'crear-cuenta') { if (state.session) go('/'); else viewAuth('signup'); return; }
     if (parts[0] === 'entrar') {
       // Después de entrar, regresar a donde estaba (por ejemplo, la ficha de un evento)
       if (state.session) { var back = sessionStorage.getItem('trotapp_back') || '/'; sessionStorage.removeItem('trotapp_back'); go(back); return; }
@@ -1787,6 +1792,9 @@
       if (parts[0] === 'caballos') return await viewHorses();
       if (parts[0] === 'registrar') return await viewPickHorse();
       if (parts[0] === 'cuenta') return viewAccount();
+      // Menú ☰ y configuración (menu.js) · Reportes del mes (reportes.js)
+      if (window.TrotMenu && window.TrotMenu.handles(parts)) return await window.TrotMenu.route(parts);
+      if (window.TrotReportes && window.TrotReportes.handles(parts)) return await window.TrotReportes.route(parts);
       if (parts[0] === 'contactos') return await viewContacts();
       if (parts[0] === 'contacto' && parts[1]) return await viewContact(decodeURIComponent(parts[1]));
       if (parts[0] === 'rancho' && parts[1]) return await viewPlace(decodeURIComponent(parts[1]));
@@ -1822,7 +1830,7 @@
 
   // Herramientas compartidas con otros módulos (eventos.js) para no duplicar código
   window.Trot = {
-    sb: sb, state: state, STALE: STALE, MONTHS: MONTHS, ROLES: ROLES, PROFILES: PROFILES, myProfileType: myProfileType,
+    sb: sb, state: state, STALE: STALE, MONTHS: MONTHS, ROLES: ROLES, PROFILES: PROFILES, TYPES: TYPES, myProfileType: myProfileType, seedDemo: seedDemo,
     seq: function () { return routeSeq; },
     esc: esc, q: q, fmt: fmt, fmtShort: fmtShort, parse: parse, toStr: toStr, today: today, addDays: addDays, diffDays: diffDays,
     toast: toast, errMsg: errMsg, go: go, formData: formData, nul: nul, uid: uid, myName: myName,

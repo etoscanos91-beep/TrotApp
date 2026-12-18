@@ -58,6 +58,21 @@ bitácora (veterinario, herraje, vacunas, desparasitación), pendientes y contro
   Sale junto al nombre en la lista de ranchos, la Ficha, Contactos, Alimentación y la hoja QR; si no hay logo, sigue la casita 🏡.
   Base de datos: `supabase/migrations/20261218000000_logos_lugares.sql`.
 
+## Menú ☰, configuración y reportes
+
+- **Menú (las 3 rayitas arriba a la derecha)** en la app y en la página. Lo arma `public/app/menu.js`.
+  - Arriba: tu nombre, tu correo y **tu perfil con “Cambiar”**: pasas de Dueño a Pensión (o a cualquier otro) en un toque.
+    Al cambiar, el inicio y el menú muestran primero lo de ese perfil. Los permisos de cada caballo no cambian.
+  - **Para tu perfil**: atajos distintos para dueño, criador, veterinario, herrero, entrenador, caballerango, pensión, organizador y aficionado.
+  - **Todo TrotApp**: Inicio, Caballos, Eventos, Reportes, Pensiones, Contactos y Avisos.
+  - **Tu cuenta**: Mi cuenta, Configuración, Página de TrotApp y Cerrar sesión.
+  - Sin cuenta: Entrar, Crear cuenta (`#/crear-cuenta`) y Ver eventos.
+- **Configuración** (`#/configuracion`): cambiar contraseña, instalar en el celular y datos de ejemplo.
+- **Aficionado**: el perfil “Otro” ahora se llama así (para quien solo le gustan los caballos y ve eventos). En la base sigue guardado como `otro`.
+- **Reportes** (`#/reportes`, lo arma `public/app/reportes.js`): resumen de un mes de “Mis caballos” o de una pensión:
+  registros de la bitácora por tipo, entregas de alimento, dinero de la pensión (solo quien lo puede ver), lo que tocaba y no se registró,
+  y lo que toca el mes siguiente. Botones para imprimir / guardar PDF y mandar el resumen por WhatsApp. Solo lee datos: no necesita SQL nuevo.
+
 ## Perfiles de cuenta
 
 - **Al crear la cuenta** cada persona elige cómo usa TrotApp: dueño, criador, veterinario, herrero, entrenador,
