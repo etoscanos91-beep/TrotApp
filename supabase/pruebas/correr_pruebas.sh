@@ -76,4 +76,13 @@ su postgres -c "psql -q trot_pruebas -f $TMP/dieta_personal_funcional.sql" 2>&1 
 echo "== 18) Deshacer dieta del personal y volver a aplicar"
 su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/deshacer/20261223000000_dieta_personal_deshacer.sql" 2>&1 | grep -i error
 su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261223000000_dieta_personal.sql" 2>&1 | grep -i error
+echo "== 19) Inscripción con expediente, comprobante, folio, aviso al dueño y horarios (dos veces la migración; revisa que los ERROR sean los marcados con 'falla')"
+reset; su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261224000000_eventos_expediente.sql" 2>&1 | grep -i error
+su postgres -c "psql -q trot_pruebas -f $TMP/expediente_funcional.sql" 2>&1 | grep -v '^ t_as\|^------$\|^ $\|^(1 row)$\|^$'
+
+echo "== 20) Deshacer expediente, regresar eventos y volver a aplicar"
+su postgres -c "psql -q trot_pruebas -c \"delete from storage.objects where bucket_id='event-entry-docs'\"" 2>&1 | grep -i error
+su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/deshacer/20261224000000_eventos_expediente_deshacer.sql" 2>&1 | grep -i error
+su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261215000000_eventos_mvp.sql" 2>&1 | grep -i error
+su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261224000000_eventos_expediente.sql" 2>&1 | grep -i error
 echo "Listo"

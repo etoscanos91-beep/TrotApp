@@ -52,6 +52,9 @@
     var full = k.occupied >= s.capacity || k.waiting > 0;
     var p = t.state.profile || {};
     var team = c.entry_type === 'equipo';
+    var reqs = c.doc_requirements || [];
+    var needsDocs = reqs.length > 0 || c.payment_mode === 'comprobante';
+    var myId = t.uid();
 
     var html = '<div class="ev-card-disc">' + t.esc(e.title) + '</div>' +
       '<h1 style="margin:4px 0">' + t.esc(c.name + (c.ev_slots.length > 1 ? ' · ' + s.name : '')) + '</h1>' +
@@ -59,8 +62,12 @@
       '<div class="kv" style="margin-top:14px">' +
       '<div><b>Inscripción</b><span>' + t.esc(U().money(c.price, c.currency)) + '</span></div>' +
       '<div><b>Lugares</b><span>' + k.occupied + ' de ' + s.capacity + (k.waiting ? ' · ' + k.waiting + ' en espera' : '') + '</span></div></div>' +
+      (needsDocs ? '<div class="section card"><h2>📋 Lo que vas a necesitar</h2>' +
+        '<p class="small muted" style="margin-top:0">Primero apartas tu lugar; luego subes todo desde tu celular y el organizador lo revisa. Te avisamos aquí cuando quede confirmado.</p><ul class="small" style="margin:0;padding-left:18px">' +
+        reqs.map(function (r) { return '<li>' + t.esc(r.label + (r.min > 1 ? ' (' + r.min + ')' : '')) + (r.hint ? ' <span class="muted">· ' + t.esc(r.hint) + '</span>' : '') + '</li>'; }).join('') +
+        (c.payment_mode === 'comprobante' ? '<li>🧾 Comprobante de pago de ' + t.esc(U().money(c.price, c.currency)) + '</li>' : '') + '</ul></div>' : '') +
       (full ? '<div class="notice warn" style="margin-top:12px">Este cupo está lleno. Si te inscribes entras a la <b>lista de espera</b> en orden de llegada; si alguien cancela, te avisamos y tienes ' + c.offer_hours + ' h para aceptar el lugar.</div>'
-        : c.approval_mode === 'manual' ? '<div class="notice warn" style="margin-top:12px">El organizador revisa cada solicitud. Tu lugar queda apartado mientras decide.</div>' : '') +
+        : c.approval_mode === 'manual' && !needsDocs ? '<div class="notice warn" style="margin-top:12px">El organizador revisa cada solicitud. Tu lugar queda apartado mientras decide.</div>' : '') +
       (c.requirements || e.requirements ? '<div class="section card"><h2>Requisitos</h2>' +
         (c.requirements ? '<p class="small pre">' + t.esc(c.requirements) + '</p>' : '') +
         (e.requirements ? '<p class="small pre">' + t.esc(e.requirements) + '</p>' : '') +
@@ -69,20 +76,28 @@
       '<div class="field"><label>' + (team ? 'Nombre del capitán del equipo' : 'Tu nombre como aparecerá en la lista') + '</label><input name="display_name" required maxlength="100" value="' + t.esc(p.full_name || '') + '"></div>' +
       '<div class="field"><label>WhatsApp <span class="opt">solo lo ve el organizador</span></label><input name="phone" type="tel" maxlength="30" value="' + t.esc(p.phone || '') + '" placeholder="Ej. 477 123 4567"></div>' +
       (team ? '<div class="field"><label>Integrantes del equipo' + (c.team_size ? ' (' + c.team_size + ')' : '') + '</label><textarea name="team_members" required maxlength="500" placeholder="Nombres de tus compañeros"></textarea></div>' : '') +
-      '<div class="field"><label>Caballo <span class="opt">opcional</span></label><select name="horse" id="horseSel">' +
-      '<option value="">Sin especificar</option>' +
-      horses.map(function (h) { return '<option value="' + t.esc(h.id) + '">🐴 ' + t.esc(h.name) + '</option>'; }).join('') +
-      '<option value="_otro">Otro (escribir nombre)</option></select></div>' +
+      '<div class="field"><label>Caballo ' + (needsDocs ? '' : '<span class="opt">opcional</span>') + '</label><select name="horse" id="horseSel"' + (needsDocs ? ' required' : '') + '>' +
+      '<option value="">' + (needsDocs ? 'Elige el caballo…' : 'Sin especificar') + '</option>' +
+      horses.map(function (h) { return '<option value="' + t.esc(h.id) + '">🐴 ' + t.esc(h.name) + (h.owner_id !== myId ? ' (de otro dueño)' : '') + '</option>'; }).join('') +
+      '<option value="_otro">Otro (escribir nombre)</option></select>' +
+      (needsDocs ? '<small class="muted">Si el caballo está en TrotApp y no es tuyo, a su dueño también le llegan los avisos.</small>' : '') + '</div>' +
       '<div class="field hidden" id="horseNameF"><label>Nombre del caballo</label><input name="horse_name" maxlength="80"></div>' +
+      (needsDocs ? '<div class="hidden" id="ownerF"><div class="grid2"><div class="field"><label>Dueño del caballo <span class="opt">si no eres tú</span></label><input name="owner_name" maxlength="100"></div>' +
+        '<div class="field"><label>WhatsApp del dueño <span class="opt">opcional</span></label><input name="owner_phone" type="tel" maxlength="30"></div></div></div>' : '') +
       '<div class="field"><label>Notas para el organizador <span class="opt">opcional</span></label><textarea name="notes" maxlength="500"></textarea></div>' +
       '<label class="check-row" style="margin-bottom:16px;align-items:flex-start"><input type="checkbox" name="ok" required> <span>Cumplo con los requisitos y acepto el reglamento del evento.</span></label>' +
-      '<button class="btn block" type="submit">' + (full ? 'Entrar a la lista de espera' : c.approval_mode === 'manual' ? 'Enviar solicitud' : 'Confirmar inscripción') + '</button>' +
-      (Number(c.price) ? '<p class="muted small" style="text-align:center;margin-top:8px">El pago se hace directo con el organizador.</p>' : '') +
+      '<button class="btn block" type="submit">' + (full ? 'Entrar a la lista de espera' : needsDocs ? 'Apartar lugar y subir documentos' : c.approval_mode === 'manual' ? 'Enviar solicitud' : 'Confirmar inscripción') + '</button>' +
+      (Number(c.price) && c.payment_mode !== 'comprobante' ? '<p class="muted small" style="text-align:center;margin-top:8px">El pago se hace directo con el organizador.</p>' : '') +
       '</form>';
     t.shell({ seq: seq, back: '#/evento/' + eventId, title: 'Inscripción', nav: 'events' }, html);
 
     document.getElementById('horseSel').onchange = function () {
-      document.getElementById('horseNameF').classList.toggle('hidden', this.value !== '_otro');
+      var v = this.value;
+      document.getElementById('horseNameF').classList.toggle('hidden', v !== '_otro');
+      var of = document.getElementById('ownerF');
+      // Datos del dueño solo si el caballo no está en TrotApp (si está, el dueño ya recibe los avisos)
+      if (of) of.classList.toggle('hidden', v !== '_otro');
+      document.querySelector('[name=horse_name]').required = needsDocs && v === '_otro';
     };
     document.getElementById('regForm').onsubmit = async function (ev) {
       ev.preventDefault();
@@ -102,6 +117,15 @@
         // Guardar el WhatsApp en el perfil si no lo tenía (para la próxima vez)
         if (d.phone && !p.phone && p.id) {
           t.sb.from('profiles').update({ phone: d.phone }).eq('id', p.id).then(function () { p.phone = d.phone; });
+        }
+        if (needsDocs && (t.nul(d.owner_name) || t.nul(d.owner_phone))) {
+          try { await t.q(t.sb.rpc('ev_set_entry_owner', { p_entry: r.entry_id, p_owner_name: t.nul(d.owner_name), p_owner_phone: t.nul(d.owner_phone) })); } catch (er2) { /* no es grave */ }
+        }
+        if (needsDocs) {
+          history.replaceState(null, '', '#/evento/' + e.id);
+          t.toast(r.status === 'en_espera' ? 'Estás en la lista de espera' : 'Lugar apartado. Ahora sube tus documentos');
+          t.go('/inscripcion/' + r.entry_id);
+          return;
         }
         showResult(e, c, s, r);
       } catch (er) {
@@ -128,16 +152,27 @@
   }
 
   // ---------- Mis inscripciones ----------
+  // ev_my_inscriptions incluye las de mis caballos que inscribió otra persona; si aún no se corre el SQL nuevo, usa la anterior
+  var hasNew = true;
+  async function myList() {
+    var t = T();
+    if (hasNew) {
+      var r = await t.sb.rpc('ev_my_inscriptions');
+      if (!r.error) return r.data || [];
+      hasNew = false;
+    }
+    return (await t.q(t.sb.rpc('ev_my_entries'))).map(function (x) { x.mine = true; return x; });
+  }
   async function viewMine() {
     var t = T(), seq = t.seq();
     t.loading();
-    var list = await t.q(t.sb.rpc('ev_my_entries'));
+    var list = await myList();
     // Si alguna oferta ya venció, actualizarla antes de mostrarla
     var stale = list.filter(function (x) { return x.status === 'ofrecida' && new Date(x.offer_expires_at).getTime() <= Date.now(); });
     if (stale.length) {
       var ids = stale.map(function (x) { return x.event_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
       await Promise.all(ids.map(function (id) { return t.sb.rpc('ev_expire_offers', { p_event: id }); }));
-      list = await t.q(t.sb.rpc('ev_my_entries'));
+      list = await myList();
     }
     var active = list.filter(function (x) { return ACTIVE.indexOf(x.status) >= 0 && x.end_date >= t.today() && x.event_status !== 'cancelado'; });
     var past = list.filter(function (x) { return active.indexOf(x) < 0; });
@@ -174,15 +209,26 @@
     var t = T(), st = ENTRY[x.status] || ENTRY.confirmada;
     var active = ACTIVE.indexOf(x.status) >= 0 && x.end_date >= t.today() && x.event_status !== 'cancelado';
     var url = U().mediaUrl(x.poster_path);
+    var rv = window.TrotExpediente && window.TrotExpediente.REVIEW[x.review_status];
     var html = '<div class="card ev-entry' + (x.status === 'ofrecida' && active ? ' offer' : '') + '">' +
-      '<a class="horse-row" href="#/evento/' + x.event_id + '">' +
+      '<a class="horse-row" href="' + (hasNew ? '#/inscripcion/' + x.entry_id : '#/evento/' + x.event_id) + '">' +
       '<div class="avatar ev-thumb">' + (url ? '<img src="' + t.esc(url) + '" alt="">' : '🏆') + '</div>' +
       '<div class="info"><strong>' + t.esc(x.event_title) + '</strong>' +
       '<div class="sub">' + t.esc(U().dateRange(x.start_date, x.end_date) + ' · ' + x.city) + '</div>' +
       '<div class="sub">' + t.esc(x.category_name + ' · ' + x.slot_name + (x.horse_name ? ' · 🐴 ' + x.horse_name : '')) + '</div></div><span class="chev">›</span></a>' +
-      '<div class="badges"><span class="tag ' + st.cls + '">' + st.ic + ' ' + st.label + '</span>' +
+      (x.mine === false ? '<div class="sub">👤 Tu caballo · lo inscribió ' + t.esc(x.display_name) + '</div>' : '') +
+      '<div class="badges">' +
+      (x.status === 'pendiente' && rv ? '<span class="tag ' + rv.cls + '">' + rv.ic + ' ' + rv.label + '</span>' : '<span class="tag ' + st.cls + '">' + st.ic + ' ' + st.label + '</span>') +
+      (x.folio ? '<span class="tag">🎟️ ' + t.esc(x.folio) + '</span>' : '') +
+      (x.draw_group || x.draw_time ? '<span class="tag sky">🗓️ ' + t.esc([x.draw_group, x.draw_time ? U().fmtDateTime(x.draw_time) : ''].filter(Boolean).join(' · ')) + '</span>' : '') +
       (x.status === 'en_espera' ? '<span class="tag">Lugar ' + x.wait_position + ' en la espera</span>' : '') +
       (x.event_status === 'cancelado' ? '<span class="tag red">Evento cancelado</span>' : '') + '</div>';
+    if (active && x.mine !== false && x.status === 'pendiente' && (x.review_status === 'falta_documentos' || x.review_status === 'corregir')) {
+      html += '<div class="btn-row" style="margin-top:10px"><a class="btn small" href="#/inscripcion/' + x.entry_id + '">' + (x.review_status === 'corregir' ? 'Corregir' : 'Subir documentos') + '</a>' +
+        '<button class="btn ghost small" data-act="cancel" data-id="' + x.entry_id + '">Cancelar</button></div>';
+      return html + '</div>';
+    }
+    if (x.mine === false) return html + '</div>';
     if (active && x.status === 'ofrecida') {
       html += '<p class="small" style="margin:10px 0 8px">Se liberó un lugar para ti. Acéptalo antes del <b>' + t.esc(U().fmtDateTime(x.offer_expires_at)) + '</b> (' + timeLeft(x.offer_expires_at) + ').</p>' +
         '<div class="btn-row"><button class="btn small" data-act="accept" data-id="' + x.entry_id + '">Aceptar lugar</button>' +

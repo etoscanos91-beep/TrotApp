@@ -420,11 +420,21 @@
     var tpl = disc.template || { entry_type: 'individual', slots: ['General'] };
     c = c || {
       name: '', requirements: '', price: 0, opens_at: null, closes_at: null, approval_mode: 'automatica', offer_hours: 24,
+      doc_requirements: [], payment_mode: 'directo', payment_instructions: '',
       entry_type: tpl.entry_type || 'individual', team_size: tpl.team_size || null, allow_both_sides: true,
       sort: (e.ev_categories || []).length,
       ev_slots: (tpl.slots || ['General']).map(function (n, i) { return { name: n, capacity: '', sort: i }; })
     };
     var slots = (c.ev_slots || []).slice().sort(function (a, b) { return a.sort - b.sort; });
+    var PRESETS = window.TrotExpediente.PRESETS;
+
+    function reqRow(r) {
+      return '<div class="req-row" data-key="' + t.esc(r.key || '') + '">' +
+        '<input class="rq-label" maxlength="80" required value="' + t.esc(r.label || '') + '" placeholder="Ej. Foto del registro" aria-label="Qué se pide">' +
+        '<input class="rq-min" type="number" min="1" max="10" value="' + t.esc(r.min || 1) + '" aria-label="Cuántos archivos" title="Cuántos archivos">' +
+        '<button type="button" class="btn ghost small rq-del" aria-label="Quitar">✕</button>' +
+        '<input class="rq-hint req-hint" maxlength="200" value="' + t.esc(r.hint || '') + '" placeholder="Indicación (opcional): frente, atrás y lados…" aria-label="Indicación"></div>';
+    }
 
     function slotRow(sl) {
       var taken = sl.id ? occ[sl.id] || 0 : 0;
@@ -444,6 +454,18 @@
       '<option value="equipo"' + (c.entry_type === 'equipo' ? ' selected' : '') + '>Por equipos</option></select></div></div>' +
       '<div class="field' + (c.entry_type === 'equipo' ? '' : ' hidden') + '" id="teamSizeF"><label>Integrantes por equipo <span class="opt">opcional</span></label><input name="team_size" type="number" min="2" max="20" value="' + t.esc(c.team_size || '') + '"></div>' +
       '</fieldset>' +
+      '<fieldset><legend>📋 Requisitos y pago</legend>' +
+      '<p class="muted small" style="margin-top:0">Lo que cada participante debe subir en la app para que su inscripción quede confirmada. Tú revisas cada expediente y lo apruebas o pides que corrija algo.</p>' +
+      '<div class="slot-row slot-head req-row"><span>Qué se pide</span><span>Archivos</span><span></span></div>' +
+      '<div id="reqList">' + (c.doc_requirements || []).map(reqRow).join('') + '</div>' +
+      '<div class="req-presets">' + PRESETS.map(function (pr, i) { return '<button type="button" class="btn ghost small" data-preset="' + i + '">+ ' + t.esc(pr.label) + (pr.min > 1 ? ' (' + pr.min + ')' : '') + '</button>'; }).join('') +
+      '<button type="button" class="btn ghost small" data-preset="otro">+ Otro</button></div>' +
+      '<div class="field"><label>¿Cómo se paga la inscripción?</label><select name="payment_mode" id="payMode">' +
+      '<option value="directo"' + (c.payment_mode !== 'comprobante' ? ' selected' : '') + '>Directo con el organizador (fuera de la app)</option>' +
+      '<option value="comprobante"' + (c.payment_mode === 'comprobante' ? ' selected' : '') + '>Depósito o efectivo, y suben el comprobante en la app</option></select></div>' +
+      '<div class="field' + (c.payment_mode === 'comprobante' ? '' : ' hidden') + '" id="payInstrF"><label>Datos para pagar</label><textarea name="payment_instructions" maxlength="2000" placeholder="Banco, CLABE, a nombre de quién, o dónde pagar en efectivo">' + t.esc(c.payment_instructions || '') + '</textarea></div>' +
+      '<p class="muted small" id="docsNote">Si pides documentos o comprobante, tú apruebas cada inscripción.</p>' +
+      '</fieldset>' +
       '<fieldset><legend>Cupos</legend>' +
       '<p class="muted small" style="margin-top:0">Cada cupo tiene su propio límite y su propia lista de espera. En lazo, por ejemplo, un cupo para cabeceros y otro para pialadores. ' +
       (c.entry_type === 'equipo' ? 'En grupos por equipos, cada lugar es un equipo.' : '') + '</p>' +
@@ -457,7 +479,8 @@
       '<div class="field"><label>Cierran <span class="opt">vacío = hasta el evento</span></label><input type="datetime-local" name="closes_at" value="' + t.esc(toLocalInput(c.closes_at)) + '"></div></div>' +
       '<div class="field"><label>¿Cómo se aceptan?</label><select name="approval_mode">' +
       '<option value="automatica"' + (c.approval_mode === 'automatica' ? ' selected' : '') + '>Automática: si hay lugar, queda confirmado</option>' +
-      '<option value="manual"' + (c.approval_mode === 'manual' ? ' selected' : '') + '>Manual: tú apruebas cada solicitud (aparta lugar mientras decides)</option></select></div>' +
+      '<option value="manual"' + (c.approval_mode === 'manual' ? ' selected' : '') + '>Manual: tú apruebas cada solicitud (aparta lugar mientras decides)</option></select>' +
+      '<small class="muted hidden" id="manualNote">Es manual porque este grupo pide documentos o comprobante.</small></div>' +
       '<div class="field"><label>Plazo para aceptar un lugar liberado</label><select name="offer_hours">' +
       [2, 6, 12, 24, 48, 72].map(function (h) { return '<option value="' + h + '"' + (Number(c.offer_hours) === h ? ' selected' : '') + '>' + h + ' horas</option>'; }).join('') +
       '</select><small class="muted">Si la persona no acepta a tiempo, el lugar pasa al siguiente de la lista de espera.</small></div>' +
@@ -477,6 +500,30 @@
       });
     }
     bindDel();
+    var reqList = document.getElementById('reqList');
+    var approvalSel = document.querySelector('[name=approval_mode]');
+    function syncDocs() {
+      var needs = reqList.querySelectorAll('.req-row').length > 0 || document.getElementById('payMode').value === 'comprobante';
+      if (needs) approvalSel.value = 'manual';
+      approvalSel.disabled = needs;
+      document.getElementById('manualNote').classList.toggle('hidden', !needs);
+      reqList.querySelectorAll('.rq-del').forEach(function (b) { b.onclick = function () { b.closest('.req-row').remove(); syncDocs(); }; });
+    }
+    document.querySelectorAll('[data-preset]').forEach(function (b) {
+      b.onclick = function () {
+        var k = b.getAttribute('data-preset');
+        var pr = k === 'otro' ? { key: '', label: '', min: 1, hint: '' } : PRESETS[Number(k)];
+        if (pr.key && reqList.querySelector('[data-key="' + pr.key + '"]')) { t.toast('Ya está en la lista'); return; }
+        reqList.insertAdjacentHTML('beforeend', reqRow(pr));
+        if (k === 'otro') reqList.lastElementChild.querySelector('.rq-label').focus();
+        syncDocs();
+      };
+    });
+    document.getElementById('payMode').onchange = function () {
+      document.getElementById('payInstrF').classList.toggle('hidden', this.value !== 'comprobante');
+      syncDocs();
+    };
+    syncDocs();
     document.getElementById('addSlot').onclick = function () {
       list.insertAdjacentHTML('beforeend', slotRow({ name: '', capacity: '' }));
       bindDel();
@@ -493,6 +540,13 @@
       var rows = Array.prototype.map.call(list.querySelectorAll('.slot-row'), function (r, i) {
         return { id: r.getAttribute('data-slot-id') || null, name: r.querySelector('.sl-name').value.trim(), capacity: Number(r.querySelector('.sl-cap').value), sort: i };
       });
+      var reqs = Array.prototype.map.call(reqList.querySelectorAll('.req-row'), function (r) {
+        var lbl = r.querySelector('.rq-label').value.trim();
+        var key = r.getAttribute('data-key') || lbl.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
+        return { key: key, label: lbl, min: Math.max(1, Math.min(10, Number(r.querySelector('.rq-min').value) || 1)), hint: r.querySelector('.rq-hint').value.trim() };
+      });
+      if (reqs.some(function (r) { return !r.label; })) { showErr('catErr', new Error('Cada requisito necesita decir qué se pide.')); return; }
+      if (d.payment_mode === 'comprobante' && !Number(d.price || 0)) { showErr('catErr', new Error('Para pedir comprobante de pago, pon el precio de la inscripción.')); return; }
       var bad = rows.filter(function (r) { return !r.name || !(r.capacity >= 1); });
       if (bad.length) { showErr('catErr', new Error('Cada cupo necesita nombre y número de lugares.')); return; }
       btn.disabled = true;
@@ -500,7 +554,8 @@
         name: d.name, requirements: t.nul(d.requirements), price: Number(d.price || 0), entry_type: d.entry_type,
         team_size: d.entry_type === 'equipo' && d.team_size ? Number(d.team_size) : null,
         allow_both_sides: !!form.allow_both_sides.checked, opens_at: opens, closes_at: closes,
-        approval_mode: d.approval_mode, offer_hours: Number(d.offer_hours)
+        approval_mode: approvalSel.value, offer_hours: Number(d.offer_hours),
+        doc_requirements: reqs, payment_mode: d.payment_mode || 'directo', payment_instructions: t.nul(d.payment_instructions)
       };
       try {
         var cid = catId;
@@ -565,9 +620,11 @@
     var logBy = {};
     logs.forEach(function (l) { (logBy[l.entry_id] = logBy[l.entry_id] || []).push(l); });
     var pend = entries.filter(function (x) { return x.status === 'pendiente'; }).length;
+    var toReview = entries.filter(function (x) { return x.status === 'pendiente' && x.review_status === 'en_revision'; }).length;
 
     var html = '<div class="ev-card-disc">' + t.esc(e.title) + '</div><h1 style="margin:4px 0 8px">Inscritos</h1>' +
-      (pend ? '<div class="notice warn">Tienes ' + pend + (pend === 1 ? ' solicitud' : ' solicitudes') + ' por aprobar.</div>' : '') +
+      (toReview ? '<div class="notice warn">📋 Tienes ' + toReview + (toReview === 1 ? ' expediente listo' : ' expedientes listos') + ' para revisar.</div>'
+        : pend ? '<div class="notice warn">Tienes ' + pend + (pend === 1 ? ' solicitud' : ' solicitudes') + ' por aprobar.</div>' : '') +
       '<div id="enErr"></div>';
     if (!cats.length) html += '<div class="card empty">Este evento aún no tiene grupos.</div>';
     if (cats.length > 1) {
@@ -577,6 +634,9 @@
       }).join('') + '</div>';
     }
     if (cat) {
+      var confirmedHere = entries.filter(function (x) { return x.category_id === cat.id && x.status === 'confirmada'; }).length;
+      html += '<div class="btn-row" style="margin:4px 0 8px"><a class="btn ghost small" href="#/organizar/' + e.id + '/horarios/' + cat.id + '">🗓️ Grupos y horarios' +
+        (cat.schedule_published_at ? ' · publicados' : confirmedHere ? ' · ' + confirmedHere + ' por asignar' : '') + '</a></div>';
       var slots = (cat.ev_slots || []).slice().sort(function (a, b) { return a.sort - b.sort; });
       html += slots.map(function (sl) {
         var mine = entries.filter(function (x) { return x.slot_id === sl.id; });
@@ -630,14 +690,22 @@
     var t = T(), lab = ENTRY_LABEL[x.status] || [x.status, 'gray'];
     var when = new Date(x.requested_at).toLocaleString('es-MX', { timeZone: U().TZ, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' });
     var acts = '';
-    if (x.status === 'pendiente') {
+    var rv = window.TrotExpediente && window.TrotExpediente.REVIEW[x.review_status];
+    if (x.review_status && ['confirmada', 'pendiente', 'en_espera', 'ofrecida'].indexOf(x.status) >= 0) {
+      acts = '<a class="btn small' + (x.review_status === 'en_revision' ? '' : ' ghost') + '" href="#/inscripcion/' + x.id + '">' +
+        (x.review_status === 'en_revision' ? '📋 Revisar expediente' : '📋 Ver expediente') + '</a>' +
+        (x.status !== 'pendiente' ? '<button class="btn danger small" data-entry-act="remove" data-id="' + x.id + '">Retirar</button>' : '');
+    } else if (x.status === 'pendiente') {
       acts = '<button class="btn small" data-entry-act="approve" data-id="' + x.id + '">Aprobar</button>' +
         '<button class="btn ghost small" data-entry-act="reject" data-id="' + x.id + '">Rechazar</button>';
     } else if (['confirmada', 'ofrecida', 'en_espera'].indexOf(x.status) >= 0) {
       acts = '<button class="btn danger small" data-entry-act="remove" data-id="' + x.id + '">Retirar</button>';
     }
     return '<div class="entry-row">' + (num ? '<div class="num">' + num + '</div>' : '') +
-      '<div class="info"><strong>' + t.esc(x.display_name) + '</strong> <span class="tag ' + lab[1] + '">' + lab[0] + '</span>' +
+      '<div class="info"><strong>' + t.esc(x.display_name) + '</strong> ' +
+      (x.status === 'pendiente' && rv ? '<span class="tag ' + rv.cls + '">' + rv.label + '</span>' : '<span class="tag ' + lab[1] + '">' + lab[0] + '</span>') +
+      (x.status === 'confirmada' && x.seq ? ' <span class="tag">TA-' + String(x.seq).padStart(6, '0') + '</span>' : '') +
+      (x.draw_group || x.draw_time ? ' <span class="tag sky">🗓️ ' + t.esc([x.draw_group, x.draw_time ? U().fmtDateTime(x.draw_time) : ''].filter(Boolean).join(' · ')) + '</span>' : '') +
       '<div class="muted small">' + t.esc([x.horse_name ? '🐴 ' + x.horse_name : '', x.team_members ? '👥 ' + x.team_members : ''].filter(Boolean).join(' · ')) + '</div>' +
       (x.notes ? '<div class="small">📝 ' + t.esc(x.notes) + '</div>' : '') +
       '<div class="muted small">Se inscribió el ' + t.esc(when) + (x.status === 'ofrecida' && x.offer_expires_at ? ' · plazo hasta ' + t.esc(U().fmtDateTime(x.offer_expires_at)) : '') + '</div>' +
@@ -658,6 +726,7 @@
       var id = parts[0];
       if (parts[1] === 'editar') return viewEventForm(id);
       if (parts[1] === 'inscritos') return viewEntries(id, parts[2] || null);
+      if (parts[1] === 'horarios' && parts[2]) return window.TrotExpediente.viewSchedule(id, parts[2]);
       if (parts[1] === 'grupo' && parts[2] === 'nuevo') return viewCategoryForm(id, null);
       if (parts[1] === 'grupo' && parts[2]) return viewCategoryForm(id, parts[2]);
       return viewManage(id);
