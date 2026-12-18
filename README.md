@@ -13,6 +13,13 @@ bitácora (veterinario, herraje, vacunas, desparasitación), pendientes y contro
 - `supabase/migrations/` — tablas, permisos y reglas de seguridad de la base de datos
 - `wrangler.jsonc` — configuración de Cloudflare Workers (publica la carpeta `public`)
 
+## Íconos
+
+- La app y la página usan íconos de línea (Lucide, licencia ISC) en cuadritos azul marino con el dibujo en hueso, en lugar de emojis.
+- `public/iconos.js` cambia cada emoji del código por su ícono al mostrarse. Para cambiar un ícono, edita la lista `EMOJI` de ese archivo.
+- Los colores están en las variables `--tile`, `--tile-ink` e `--icon-accent` (en `app.css` y en `index.html`).
+- El caballo usa la silueta del logo de la diseñadora (`/brand/head-dark.png`).
+
 ## Cómo funciona
 
 - **Publicación:** cada cambio que llega a `main` en GitHub se publica solo en Cloudflare.
