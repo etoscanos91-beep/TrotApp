@@ -442,22 +442,27 @@
     // Los eventos se cargan al mismo tiempo que los caballos (lo que vaya saliendo se ve al entrar)
     var data = await Promise.all([loadHorses(), loadEvents(null, 400), loadRepro(),
       window.TrotEventos ? window.TrotEventos.homeSection(6) : '',
-      window.TrotPagos ? window.TrotPagos.homeSection() : '']);
-    var horses = data[0], events = data[1], repros = data[2], evHtml = data[3], payHtml = data[4];
+      window.TrotPagos ? window.TrotPagos.homeSection() : '',
+      window.TrotPension ? window.TrotPension.workSection() : { html: '', count: 0 }]);
+    var horses = data[0], events = data[1], repros = data[2], evHtml = data[3], payHtml = data[4], work = data[5];
     var name = (state.profile && state.profile.full_name || '').split(' ')[0];
     var ptype = myProfileType(), prof = PROFILES[ptype] || null;
     var html = '<h1>Hola' + (name ? ', ' + esc(name) : '') + ' 👋</h1>' +
       (prof ? '<p class="muted small" style="margin:-6px 0 10px"><a href="#/cuenta" class="tag">' + prof.ic + ' ' + esc(prof.label) + '</a></p>' : '') +
       '<div class="quick">' + homeQuickLinks(ptype) + '</div>';
 
+    // Si trabajo en una pensión (caballerango, personal), lo primero que veo es la pensión y qué come cada caballo
+    html += work.html;
+
     if (!horses.length) {
-      var em = homeEmpty(ptype);
-      html += '<div class="card empty"><div class="big">' + em.ic + '</div><h2>' + em.title + '</h2>' +
-        '<p>' + em.text + '</p>' +
-        '<div class="btn-row" style="justify-content:center">' + em.buttons +
-        '<button class="btn ghost" id="seed">Cargar ejemplo</button></div></div>' + evHtml;
+      if (!work.count) {
+        var em = homeEmpty(ptype);
+        html += '<div class="card empty"><div class="big">' + em.ic + '</div><h2>' + em.title + '</h2>' +
+          '<p>' + em.text + '</p>' +
+          '<div class="btn-row" style="justify-content:center">' + em.buttons + '</div></div>';
+      }
+      html += evHtml;
       shell({ seq: seq,  nav: 'home' }, html);
-      document.getElementById('seed').onclick = seedDemo;
       return;
     }
 
@@ -527,7 +532,7 @@
       text: 'Registra tus yeguas y sementales para llevar celos, servicios, preñeces y potros.',
       buttons: add };
     return { ic: '🐴', title: 'Aún no tienes caballos',
-      text: 'Registra tu primer caballo o carga datos de ejemplo para ver cómo funciona TrotApp.', buttons: add };
+      text: 'Registra tu primer caballo para empezar a llevar su bitácora, pendientes y equipo.', buttons: add };
   }
 
   // "Míos" = soy el dueño y no lo registré para otra persona (en ese caso creator_role guarda mi papel)
@@ -576,17 +581,27 @@
   async function viewHorses() {
     var seq = routeSeq;
     loading();
-    var data = await Promise.all([loadHorses(), loadEvents(null, 600), loadRepro()]);
+    var data = await Promise.all([loadHorses(), loadEvents(null, 600), loadRepro(), stableLogHorses()]);
     var horses = data[0], events = data[1], repros = data[2];
+    // Caballos de la pensión donde trabajo (sin repetir los que ya veo como dueño o equipo)
+    var seen = {};
+    horses.forEach(function (h) { seen[h.id] = 1; });
+    var work = data[3].filter(function (h) { return !seen[h.id]; });
+    await attachPhotos(work);
+    var workHtml = work.length ? '<div class="section"><h2>🏡 En la pensión donde trabajo</h2><div class="list">' + work.map(function (h) {
+      return '<a class="card horse-row" href="#/pension/' + h.stable_id + '/caballo/' + h.id + '">' + avatar(h) +
+        '<div class="info"><strong>' + esc(h.name) + '</strong><div class="sub">' + esc(h.stable_name) + (h.owner_name ? ' · Dueño: ' + esc(h.owner_name) : '') + '</div></div><span class="chev">›</span></a>';
+    }).join('') + '</div></div>' : '';
     var mode = localStorage.getItem('trotapp_horses_mode') || 'ranchos';
     var hasPlaces = horses.some(function (h) { return placeKey(h.place_name); });
     if (!hasPlaces) mode = 'todos';
     var html = '<div class="section-head"><h1 style="margin:0">Caballos</h1><a href="#/caballos/nuevo" class="btn small">+ Agregar</a></div>';
     if (!horses.length) {
-      html += '<div class="card empty" style="margin-top:16px"><div class="big">🐴</div><p>Todavía no hay caballos.</p></div>';
+      html += workHtml || '<div class="card empty" style="margin-top:16px"><div class="big">🐴</div><p>Todavía no hay caballos.</p></div>';
       shell({ seq: seq, nav: 'horses' }, html);
       return;
     }
+    html += workHtml;
     if (hasPlaces) {
       html += '<div class="tabs seg"><button data-mode="ranchos" class="' + (mode === 'ranchos' ? 'on' : '') + '">🏡 Por rancho</button><button data-mode="todos" class="' + (mode === 'todos' ? 'on' : '') + '">🐴 Todos</button></div>';
     }
@@ -1657,7 +1672,7 @@
       '<p class="muted small">Correo: ' + esc(state.session.user.email) + '</p><button class="btn" type="submit">Guardar</button></form>' +
       '<a class="section card horse-row" href="#/contactos"><div class="avatar place">👥</div><div class="info"><strong>Contactos</strong><div class="sub">La gente que trabaja con tus caballos</div></div><span class="chev">›</span></a>' +
       '<a class="section card horse-row" href="#/pensiones"><div class="avatar place">🏡</div><div class="info"><strong>Pensiones</strong><div class="sub">Dietas, entregas de alimento y personal de tu pensión</div></div><span class="chev">›</span></a>' +
-      '<div class="section card"><h2>Datos de ejemplo</h2><p class="muted small">Agrega 3 caballos con historial, una yegua cargada y pendientes, ideal para hacer una demostración.</p><button class="btn ghost" id="seed">Cargar ejemplo</button></div>' +
+      '<div class="section card"><h2>Datos de ejemplo</h2><p class="muted small">Solo para hacer una demostración: agrega a tu cuenta 3 caballos inventados (Canela del Valle, Relámpago y Trueno) con historial. Después puedes eliminarlos desde su ficha.</p><button class="btn ghost" id="seed">Cargar ejemplo</button></div>' +
       '<div class="section card"><h2>Instalar en tu celular</h2><p class="muted small">En el navegador de tu celular abre el menú y elige <strong>“Agregar a pantalla de inicio”</strong>. TrotApp quedará como una app más.</p></div>' +
       '<div class="section btn-row"><button class="btn danger" id="logout">Cerrar sesión</button><a class="btn ghost" href="/">Página de TrotApp</a></div>');
     document.getElementById('profileForm').onsubmit = async function (ev) {
@@ -1676,6 +1691,7 @@
 
   // ---------- Datos de ejemplo ----------
   async function seedDemo(ev) {
+    if (!confirm('¿Agregar 3 caballos de ejemplo a tu cuenta? Son inventados y te aparecerán como tuyos hasta que los elimines.')) return;
     var btn = ev && ev.target;
     if (btn) { btn.disabled = true; btn.textContent = 'Cargando…'; }
     var t = today();

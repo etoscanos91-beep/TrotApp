@@ -69,4 +69,11 @@ su postgres -c "psql -q trot_pruebas -f $TMP/pagos_funcional.sql" 2>&1 | grep -v
 echo "== 16) Deshacer pagos y volver a aplicar"
 su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/deshacer/20261222000000_pagos_pension_deshacer.sql" 2>&1 | grep -i error
 su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261222000000_pagos_pension.sql" 2>&1 | grep -i error
+echo "== 17) El caballerango cambia la dieta (dos veces la migración; revisa que los ERROR sean los marcados con 'falla')"
+reset; su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261223000000_dieta_personal.sql" 2>&1 | grep -i error
+su postgres -c "psql -q trot_pruebas -f $TMP/dieta_personal_funcional.sql" 2>&1 | grep -v '^ t_as\|^------$\|^ $\|^(1 row)$\|^$'
+
+echo "== 18) Deshacer dieta del personal y volver a aplicar"
+su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/deshacer/20261223000000_dieta_personal_deshacer.sql" 2>&1 | grep -i error
+su postgres -c "psql -q -v ON_ERROR_STOP=1 trot_pruebas -f $DIR/migrations/20261223000000_dieta_personal.sql" 2>&1 | grep -i error
 echo "Listo"

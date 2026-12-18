@@ -11,7 +11,8 @@
     inscripcion: '🎟️', lugar_liberado: '🎉', oferta_vencida: '⌛', aprobada: '✅', rechazada: '✖️', retirada: '✖️',
     solicitud_nueva: '📝', lugar_aceptado: '🙌', evento_cancelado: '🚫', inscripciones_pausadas: '⏸️',
     cambio_fecha: '📅', cambio_lugar: '📍',
-    pago_proximo: '💳', pago_vencido: '⚠️', pago_por_confirmar: '🧾', pago_confirmado: '✅'
+    pago_proximo: '💳', pago_vencido: '⚠️', pago_por_confirmar: '🧾', pago_confirmado: '✅',
+    dieta_cambiada: '🥕'
   };
   function ago(ts) {
     var mins = Math.round((Date.now() - new Date(ts).getTime()) / 60000);

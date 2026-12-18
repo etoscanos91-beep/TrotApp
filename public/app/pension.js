@@ -54,6 +54,55 @@
     });
     return by;
   }
+  // Historial de cambios a la dieta (si aún no se corre el SQL nuevo, regresa vacío y el personal no ve el botón Cambiar)
+  var staffCanEdit = true;
+  async function dietChanges(hid) {
+    var r = await T().sb.from('diet_changes').select('*').eq('horse_id', hid).order('created_at', { ascending: false }).limit(30);
+    if (r.error) { staffCanEdit = false; return []; }
+    staffCanEdit = true;
+    return r.data || [];
+  }
+  function changeCard(c) {
+    var b = c.before || {}, a = c.after || {}, t = T();
+    var rows = DIET.filter(function (f) { return (b[f[0]] || '') !== (a[f[0]] || ''); }).map(function (f) {
+      return '<b>' + f[1] + '</b><p>' + (b[f[0]] ? '<s class="muted">' + esc(b[f[0]]) + '</s><br>' : '') + (a[f[0]] ? esc(a[f[0]]) : '<span class="muted">(vacío)</span>') + '</p>';
+    }).join('');
+    var when = new Date(c.created_at);
+    return '<div class="card"><div class="ev-top"><strong>' + esc(c.changed_by === t.uid() ? 'Tú' : (c.changed_by_name || 'Alguien')) + '</strong>' +
+      '<span class="ev-meta">' + t.fmtShort(t.toStr(when)) + ' · ' + when.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' }) + '</span></div>' +
+      (c.reason ? '<p class="small" style="margin:4px 0 0">💬 ' + esc(c.reason) + '</p>' : '') +
+      (rows ? '<div class="ev-detail">' + rows + '</div>' : '') + '</div>';
+  }
+
+  // ---------- Inicio del personal: la pensión donde trabajo y lo que come cada caballo ----------
+  // Regresa { html, count }. Solo pensiones donde trabajo (aprobado), no las que administro.
+  async function workSection() {
+    var t = T();
+    try {
+      var list = (await myStables()).filter(function (s) { return !s.is_admin && s.status === 'aprobado'; });
+      if (!list.length) return { html: '', count: 0 };
+      var boards = await Promise.all(list.map(function (s) { return t.q(t.sb.rpc('stable_board', { sid: s.id })); }));
+      var all = [].concat.apply([], boards);
+      await Promise.all([t.attachPhotos(all), attachFraming(all), t.loadPlaces()]);
+      var html = list.map(function (s, i) {
+        var board = boards[i];
+        return '<div class="section"><div class="section-head"><h2>' + t.placeIcon(t.placeById(s.id)) + ' ' + esc(s.name) + '</h2>' +
+          '<a class="btn small ghost" href="#/pension/' + s.id + '">Ver pensión</a></div>' +
+          '<p class="muted small" style="margin:-4px 0 10px">Donde trabajo · ' + board.length + (board.length === 1 ? ' caballo' : ' caballos') + '. Toca un caballo para ver o cambiar su dieta.</p>' +
+          (board.length ? '<div class="list">' + board.map(function (b) {
+            return '<a class="card" href="#/pension/' + s.id + '/caballo/' + b.horse_id + '" style="display:block;color:inherit;text-decoration:none">' +
+              '<div class="member">' + t.avatar(b) + '<div class="info"><strong>' + esc(b.name) + '</strong>' +
+              '<div class="muted small">' + (b.owner_name ? 'Dueño: ' + esc(b.owner_name) : '') + '</div></div><span class="chev">›</span></div>' +
+              dietList(b) + '</a>';
+          }).join('') + '</div>' : '<div class="card empty small">El administrador todavía no agrega caballos.</div>') + '</div>';
+      }).join('');
+      return { html: html, count: all.length, stables: list, horses: all };
+    } catch (e) {
+      if (e === T().STALE) throw e;
+      return { html: '', count: 0 };
+    }
+  }
+
   function joinLink(code) { return location.origin + '/app/#/unirme/' + code; }
   function hasDiet(d) { return DIET.some(function (f) { return d && d[f[0]]; }); }
   function dietList(d) {
@@ -369,9 +418,12 @@
     var data = await Promise.all([
       t.q(t.sb.from('horse_diets').select('*').eq('horse_id', hid).maybeSingle()),
       t.q(t.sb.from('feed_logs').select('*').eq('horse_id', hid).order('log_date', { ascending: false }).order('created_at', { ascending: false }).limit(60)),
-      info.stable_id || !acc.canManage ? Promise.resolve([]) : myStables()
+      info.stable_id || !acc.canManage ? Promise.resolve([]) : myStables(),
+      dietChanges(hid)
     ]);
-    var diet = data[0] || {}, logs = data[1];
+    var diet = data[0] || {}, logs = data[1], changes = data[3];
+    // El personal de la pensión (caballerango) también puede cambiar la dieta: el administrador recibe un aviso
+    var staffEdit = !!(info.stable_id && !info.can_edit && info.can_log && staffCanEdit);
     var adminStables = data[2].filter(function (s) { return s.is_admin; });
     var urls = await photoUrls(logs.filter(function (l) { return l.photo_path; }).map(function (l) { return l.photo_path; }), WEEK);
     var horseName = info.name;
@@ -380,7 +432,7 @@
     if (info.stable_id) {
       var canRemove = acc.canManage || info.can_edit;
       html += '<div class="notice" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>' + t.placeIcon(t.placeById(info.stable_id)) + ' Está en <strong>' + esc(info.stable_name) + '</strong>' +
-        (info.can_edit ? '' : '. La dieta la captura su administrador.') + '</span>' + (canRemove ? '<button class="btn small ghost" id="outStable">Sacar de la pensión</button>' : '') + '</div>';
+        (info.can_edit ? '' : staffEdit ? '. Si te dan una indicación nueva, cambia la dieta aquí y el administrador recibirá un aviso.' : '. La dieta la captura su administrador.') + '</span>' + (canRemove ? '<button class="btn small ghost" id="outStable">Sacar de la pensión</button>' : '') + '</div>';
     } else if (adminStables.length) {
       html += '<form id="inStable" class="card" style="margin-bottom:14px"><h2>🏡 ¿Vive en tu pensión?</h2><p class="muted small">Agrégalo y tu personal verá su dieta. Tú decides si el dueño la ve.</p>' +
         '<div class="btn-row"><select name="sid" style="flex:1">' + adminStables.map(function (s) { return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('') + '</select>' +
@@ -396,8 +448,26 @@
         }).join('') +
         (info.stable_id ? '<label class="check-row" style="margin-bottom:14px"><input type="checkbox" name="owner_can_see"' + (diet.owner_can_see === false ? '' : ' checked') + '> El dueño' + (info.owner_name ? ' (' + esc(info.owner_name) + ')' : '') + ' puede ver la alimentación</label>' : '') +
         '<button class="btn block" type="submit">Guardar dieta</button></form>';
+    } else if (staffEdit) {
+      html += '<div class="card" id="dietView"><div class="section-head"><h2>🥕 Dieta de ' + esc(horseName) + '</h2>' +
+        '<button class="btn small ghost" type="button" id="dietEdit">✏️ Cambiar</button></div>' +
+        (diet.updated_at ? '<p class="muted small" style="margin:0">Actualizada ' + t.fmt(String(diet.updated_at).slice(0, 10)) + (diet.updated_by_name ? ' por ' + esc(diet.updated_by_name) : '') + '</p>' : '') +
+        dietList(diet) + '</div>' +
+        '<form id="staffDietForm" class="card hidden"><h2>✏️ Cambiar dieta de ' + esc(horseName) + '</h2>' +
+        '<p class="muted small">Úsalo cuando te den una indicación nueva (por ejemplo, el dueño). El administrador de ' + esc(info.stable_name || 'la pensión') + ' recibirá un aviso con el cambio.</p>' +
+        DIET.map(function (f) {
+          return '<div class="field"><label>' + f[1] + '</label><textarea name="' + f[0] + '" maxlength="' + (f[0] === 'notes' ? 1000 : 500) + '" style="min-height:52px" placeholder="' + esc(f[2]) + '">' + esc(diet[f[0]] || '') + '</textarea></div>';
+        }).join('') +
+        '<div class="field"><label>¿Quién lo pidió o por qué? <span class="opt">recomendado</span></label><input name="reason" maxlength="300" placeholder="Ej. Lo pidió ' + esc(info.owner_name || 'el dueño') + ' por WhatsApp"></div>' +
+        '<div class="btn-row"><button class="btn" type="submit">Guardar y avisar</button><button class="btn ghost" type="button" id="dietCancel">Cancelar</button></div></form>';
     } else {
       html += '<div class="card"><h2>🥕 Dieta de ' + esc(horseName) + '</h2>' + dietList(diet) + '</div>';
+    }
+
+    // Historial de cambios a la dieta (quién la cambió y por qué)
+    if (changes.length) {
+      html += '<div class="section"><button class="btn ghost small place-notif" type="button" id="toggle-changes" aria-expanded="false">🕓 Cambios a la dieta <span class="muted small">' + changes.length + '</span> <span class="chev">▾</span></button>' +
+        '<div id="changes-panel" hidden><div class="list" style="margin-top:8px">' + changes.map(changeCard).join('') + '</div></div></div>';
     }
 
     // Registrar entrega o "se acabó"
@@ -534,6 +604,28 @@
       try { await t.q(t.sb.rpc('set_horse_stable', { hid: hid, sid: ins.sid.value })); t.toast('Agregado a la pensión 🏡'); reload(); }
       catch (e) { alert(t.errMsg(e)); }
     };
+    var sf = document.getElementById('staffDietForm');
+    if (sf) {
+      document.getElementById('dietEdit').onclick = function () { sf.classList.remove('hidden'); document.getElementById('dietView').classList.add('hidden'); sf.scrollIntoView({ behavior: 'smooth' }); };
+      document.getElementById('dietCancel').onclick = function () { reload(); };
+      sf.onsubmit = async function (ev) {
+        ev.preventDefault();
+        var d = t.formData(sf), btn = sf.querySelector('button[type=submit]');
+        btn.disabled = true; btn.textContent = 'Guardando…';
+        try {
+          await t.q(t.sb.rpc('staff_update_diet', { hid: hid, p_morning: d.morning, p_midday: d.midday, p_evening: d.evening,
+            p_supplements: d.supplements, p_notes: d.notes, p_reason: t.nul(d.reason) }));
+          t.toast('Dieta guardada. Le avisamos al administrador 🥕');
+          reload();
+        } catch (e) { alert(t.errMsg(e)); btn.disabled = false; btn.textContent = 'Guardar y avisar'; }
+      };
+    }
+    var tc = document.getElementById('toggle-changes'), cp = document.getElementById('changes-panel');
+    if (tc && cp) tc.onclick = function () {
+      cp.hidden = !cp.hidden;
+      tc.setAttribute('aria-expanded', String(!cp.hidden));
+      tc.querySelector('.chev').textContent = cp.hidden ? '▾' : '▴';
+    };
     var df = document.getElementById('dietForm');
     if (df) df.onsubmit = async function (ev) {
       ev.preventDefault();
@@ -643,6 +735,7 @@
   window.TrotPension = {
     feedSummary: feedSummary,
     feedStable: feedStable,
+    workSection: workSection,
     handles: function (parts) {
       return parts[0] === 'pensiones' || (parts[0] === 'pension' && !!parts[1]) || (parts[0] === 'unirme' && !!parts[1]);
     },
