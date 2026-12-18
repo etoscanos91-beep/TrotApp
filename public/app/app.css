@@ -407,3 +407,36 @@ small.muted { display: block; margin-top: 4px; font-size: .8rem; }
 .profile-pick .pp:has(input:checked) { border-color: var(--forest); background: var(--soft); box-shadow: 0 0 0 1px var(--forest); }
 .profile-pick .pp:has(input:focus-visible) { outline: 2px solid var(--forest); outline-offset: 2px; }
 @media (min-width: 560px) { .profile-pick { grid-template-columns: 1fr 1fr; } }
+
+/* ===== Íconos formales (en lugar de emojis) =====
+   Los dibuja /iconos.js. Para cambiar los colores de los íconos, cambia solo estas variables. */
+:root {
+  --tile: #1d2b45;        /* azul marino del logo: fondo de los cuadritos */
+  --tile-2: #24365a;      /* un poco más claro, para el degradado */
+  --tile-ink: #efe6d2;    /* hueso: color del dibujo dentro del cuadrito */
+  --icon-accent: #1d2b45; /* color de los íconos sueltos (títulos, avisos) */
+}
+@media (prefers-color-scheme: dark) {
+  :root { --tile: #2a3d62; --tile-2: #33497a; --icon-accent: #c9bfa8; }
+}
+.ti { width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none; display: inline-block; }
+h1 .ti, h2 .ti, h3 .ti, legend .ti, .section-head .ti, .notice .ti, p.muted .ti, .muted.small .ti { color: var(--icon-accent); }
+.btn .ti, .tag .ti, .quick a .ti, .tabs .ti { color: inherit; }
+
+/* Cuadritos azules con el dibujo en hueso (como la guía de diseño) */
+.empty .big, .avatar:not(:has(img)), .member .av:not(.initials), .ev-ic, .doc-thumb:not(:has(img)),
+.profile-pick .pp-ic, .flip-icon, .tl-dot, .role .ic {
+  background: linear-gradient(145deg, var(--tile-2), var(--tile)) !important; color: var(--tile-ink) !important;
+}
+.empty .big { width: 72px; height: 72px; border-radius: 20px; display: grid; place-items: center; margin: 0 auto 6px; font-size: 2.2rem; }
+.avatar .ti, .ev-ic .ti, .member .av .ti, .doc-thumb .ti { width: 56%; height: 56%; }
+.empty .big .ti { width: 58%; height: 58%; }
+.member .av:not(.initials) { border-radius: 12px; }
+.profile-pick .pp-ic { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; font-size: 1.25rem; }
+.quick a { display: inline-flex; align-items: center; gap: 6px; }
+.quick a .ti { color: var(--icon-accent); }
+.bell .ti { width: 20px; height: 20px; }
+.bottom a > span:not(.ic-img) .ti { width: 1.35rem; height: 1.35rem; display: block; }
+.ti-caballo { background: currentColor; -webkit-mask: url(/brand/head-dark.png?v=3) center / contain no-repeat; mask: url(/brand/head-dark.png?v=3) center / contain no-repeat; width: 1.3em; }
+.avatar .ti-caballo, .member .av .ti-caballo { width: 72%; height: 72%; }
+.empty .big .ti-caballo { width: 70%; height: 70%; }

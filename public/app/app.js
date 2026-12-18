@@ -447,7 +447,7 @@
     var horses = data[0], events = data[1], repros = data[2], evHtml = data[3], payHtml = data[4], work = data[5];
     var name = (state.profile && state.profile.full_name || '').split(' ')[0];
     var ptype = myProfileType(), prof = PROFILES[ptype] || null;
-    var html = '<h1>Hola' + (name ? ', ' + esc(name) : '') + ' 👋</h1>' +
+    var html = '<h1>Hola' + (name ? ', ' + esc(name) : '') + '</h1>' +
       (prof ? '<p class="muted small" style="margin:-6px 0 10px"><a href="#/cuenta" class="tag">' + prof.ic + ' ' + esc(prof.label) + '</a></p>' : '') +
       '<div class="quick">' + homeQuickLinks(ptype) + '</div>';
 
